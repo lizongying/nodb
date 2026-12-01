@@ -1,0 +1,41 @@
+name: test
+
+# Quality gate for the pure-Nolang nosql engine. Migrated from the nolang repo's
+# `nosql-test` job so the engine's CI lives with its source. Both the compiler
+# and the SQLite oracle are pinned: fixture output must be byte-identical.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  nosql-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install pinned no compiler (bundled LLVM)
+        run: |
+          set -euo pipefail
+          version="v0.4.45"
+          asset="no-llvm-linux-amd64-${version}"
+          base="https://github.com/lizongying/nolang/releases/download/${version}"
+          mkdir -p bin
+          curl -fsSL -o "bin/no" "${base}/${asset}"
+          chmod +x bin/no
+          bin/no version
+
+      - name: Install canonical SQLite 3.54.0
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sqlite-3.54.0"
+          curl -fsSL https://www.sqlite.org/2026/sqlite-tools-linux-x64-3540000.zip \
+            -o "$RUNNER_TEMP/sqlite-3.54.0.zip"
+          unzip -q "$RUNNER_TEMP/sqlite-3.54.0.zip" -d "$RUNNER_TEMP/sqlite-3.54.0"
+          test "$("$RUNNER_TEMP/sqlite-3.54.0/sqlite3" --version)" \
+            = "3.54.0 2026-04-09 12:25:13 8fa8248e303219400c646a885e36dfc52eae33d83f4412e3f369b2be5373aapl (64-bit)"
+
+      - name: Run nosql package gates
+        run: make test-nosql SQLITE="$RUNNER_TEMP/sqlite-3.54.0/sqlite3"

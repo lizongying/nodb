@@ -1,0 +1,120 @@
+name: Release
+
+# Tag-driven release for the pure-Nolang nodb engine.
+#
+# nodb is a library, not a CLI, so there are no platform binaries to ship.
+# The release asset is the platform-independent precompiled AST package
+# produced by `no pack`, which is what `no add nodb:<tag>@github.com/lizongying/nodb`
+# downloads. A full gate runs before anything is published, and the compiler /
+# SQLite oracle are pinned so the published AST is reproducible.
+#
+# Layout follows lizongying/notools .github/workflows/build.yml: tag trigger,
+# pinned toolchain, artifact summary/checksums, and softprops release publish.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  # ── Gate: same checks as test.yml, must pass before publishing ──────────
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install pinned no compiler (bundled LLVM)
+        run: |
+          set -euo pipefail
+          version="v0.4.45"
+          asset="no-llvm-linux-amd64-${version}"
+          base="https://github.com/lizongying/nolang/releases/download/${version}"
+          mkdir -p bin
+          curl -fsSL -o "bin/no" "${base}/${asset}"
+          chmod +x bin/no
+          bin/no version
+
+      - name: Install canonical SQLite 3.54.0
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sqlite-3.54.0"
+          curl -fsSL https://www.sqlite.org/2026/sqlite-tools-linux-x64-3540000.zip \
+            -o "$RUNNER_TEMP/sqlite-3.54.0.zip"
+          unzip -q "$RUNNER_TEMP/sqlite-3.54.0.zip" -d "$RUNNER_TEMP/sqlite-3.54.0"
+          test "$("$RUNNER_TEMP/sqlite-3.54.0/sqlite3" --version)" \
+            = "3.54.0 2026-04-09 12:25:13 8fa8248e303219400c646a885e36dfc52eae33d83f4412e3f369b2be5373aapl (64-bit)"
+
+      - name: Run nodb package gates
+        run: make test-nosql SQLITE="$RUNNER_TEMP/sqlite-3.54.0/sqlite3"
+
+  # ── Pack + publish ─────────────────────────────────────────────────────
+  release:
+    needs: gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up pinned nolang for pack
+        uses: lizongying/nolang/.github/actions/setup-nolang@main
+        with:
+          version: "v0.4.45"
+          flavor: embedded
+
+      - name: Pack AST package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          no version
+          no pack -o dist/nodb-ast.zip nodb
+          test -s dist/nodb-ast.zip
+          echo "--- AST package entries ---"
+          unzip -l dist/nodb-ast.zip
+
+      - name: Generate checksums and build asset summary
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum nodb-ast.zip > checksums-sha256.txt
+          echo "============================================"
+          echo "  Release Asset Summary"
+          echo "============================================"
+          ls -lh
+          echo ""
+          cat checksums-sha256.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            dist/nodb-ast.zip
+            dist/checksums-sha256.txt
+          body: |
+            ## nodb ${{ github.ref_name }}
+
+            纯 [Nolang](https://github.com/lizongying/nolang) 实现的 SQLite 兼容数据库引擎：无 SQLite FFI、无第三方依赖、无 GC。
+
+            本仓库发布的是**平台无关的预编译 AST 包**（`nodb-ast.zip`），不是平台二进制。当前实现边界（事务、WAL、索引、JOIN/CTE 等尚未完成）见 [COMPATIBILITY.md](https://github.com/lizongying/nodb/blob/main/nodb/COMPATIBILITY.md)。
+
+            ### 作为 Nolang 依赖使用
+
+            ```bash
+            no add nodb:${{ github.ref_name }}@github.com/lizongying/nodb
+            ```
+
+            ```nolang
+            # nodb/src/api
+            # nodb/src/btree
+            ```
+
+            ### 校验
+
+            下载同目录下的 `checksums-sha256.txt`，对 `nodb-ast.zip` 做 SHA-256 校验。
+
+            ---
+          generate_release_notes: true
+          draft: false
+          prerelease: false

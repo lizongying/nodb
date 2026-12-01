@@ -1,0 +1,18 @@
+# Build artifacts and local tools
+bin/
+dist/
+tmp/
+
+# Nolang cache
+.nolang/
+*.bin
+*.ll
+*.o
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+.agents

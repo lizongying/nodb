@@ -1,0 +1,107 @@
+; Public database API: a connection handle over the in-memory engine.
+;
+; Design notes (verified by probe, 2026-12-01):
+;   - A db-handle owns a memory-db with mutable arrays. Copying a handle
+;     (`h2 = h`) crashes on later writes — handle values must not be copied.
+;     Pass the original handle to every call; do not alias it.
+;   - Result sets are safe snapshots: `db-execution.names/rows` move out of
+;     the engine as a db-execution value and are read-only to callers.
+;   - Persistence (opening a real file, WAL, journal) is not wired here yet;
+;     `open-db` accepts a path for API compatibility but currently builds an
+;     in-memory database. See .agents/plans/nosql-completion.md stage 3+.
+
+# nodb/src/db
+# nodb/src/exec
+# nodb/src/parser
+# nodb/src/schema
+# nodb/src/value
+# nodb/src/error codes
+
+db-handle {
+    db memory-db
+    path str
+    writable bool
+    opened bool
+}
+
+; Open a connection. `path` is reserved for the durable backend; today every
+; connection is in-memory. `writable` is recorded for the same reason.
+open-db = (path str, writable bool) (out db-handle) {
+    out = db-handle{
+        db: new-memory-db()
+        path: path
+        writable: writable
+        opened: true
+    }
+}
+
+; Convenience: an in-memory connection with no backing path.
+open-memory = () (out db-handle) {
+    out = open-db('', true)
+}
+
+db-handle.is-open = () (out bool) {
+    out = .opened
+}
+
+; Close frees the handle from further use. Result sets already returned stay
+; valid because they are independent snapshots.
+db-handle.close = () {
+    .opened = false
+}
+
+; Execute SQL for side effects; return the status. Counters are updated on the
+; handle's engine and readable via changes / total-changes / last-insert-rowid.
+db-handle.exec = (sql str) (out db-result) {
+    program = parser.parse-sql(sql)
+    execution = .db.execute(program, [])
+    .db.result = execution.result
+    out = execution.result
+}
+
+; Execute SQL with bound parameters (positional ?1 / ?2 in the statement).
+db-handle.exec-with = (sql str, parameters []sql-value) (out db-result) {
+    program = parser.parse-sql(sql)
+    execution = .db.execute(program, parameters)
+    .db.result = execution.result
+    out = execution.result
+}
+
+; Run SQL and return the full result set as a snapshot. There is no cursor
+; state to step through; rows are read directly from db-execution.rows.
+db-handle.query = (sql str) (out db-execution) {
+    program = parser.parse-sql(sql)
+    out = .db.execute(program, [])
+}
+
+db-handle.query-with = (sql str, parameters []sql-value) (out db-execution) {
+    program = parser.parse-sql(sql)
+    out = .db.execute(program, parameters)
+}
+
+; Prepare parses SQL into a program without executing it. The program can be
+; executed later through run-program, which keeps the handle as the mutator.
+db-handle.prepare = (sql str) (out sql-program) {
+    out = parser.parse-sql(sql)
+}
+
+db-handle.run-program = (program sql-program) (out db-execution) {
+    out = .db.execute(program, .db.parameters)
+}
+
+; Bind parameters to a handle before run-program.
+db-handle.bind = (parameters []sql-value) {
+    .db.parameters = parameters
+}
+
+db-handle.changes = () (out i64) {
+    out = .db.changes
+}
+
+db-handle.total-changes = () (out i64) {
+    out = .db.total-changes
+}
+
+db-handle.last-insert-rowid = () (out i64) {
+    out = .db.last-insert-rowid
+}

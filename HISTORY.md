@@ -1,0 +1,12 @@
+# Changelog
+
+All notable changes to the nodb project are recorded here.
+
+## v0.1.0
+
+- feat(engine): migrate the SQLite-compatible Nolang engine into a standalone nodb package
+- feat(api): add public database handle API for exec, query, prepare, bind and change counters
+- fix(btree): repair page layout, varint handling and byte-safe reads for SQLite parity
+- test(nodb): add 16 test files and SQLite 3.54.0 differential fixtures
+- build(ci): add pinned test gate and tag-driven release workflow publishing the AST package
+- chore(tooling): add workspace mapping, root Makefile targets and sync-agents support
