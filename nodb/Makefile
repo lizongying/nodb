@@ -5,6 +5,7 @@ SQLITE  ?= /usr/bin/sqlite3
 .PHONY: test-nosql vet fixture-check
 
 test-nosql:
+	mkdir -p $(ROOT)/tmp
 	cd $(ROOT) && $(NO) build --check nodb/lib.no
 	cd $(ROOT) && $(NO) vet nodb
 	cd $(ROOT) && NOLANG_AST_CACHE_OFF=1 $(NO) test -timeout 120 nodb/tests

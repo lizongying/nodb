@@ -2,6 +2,11 @@
 
 All notable changes to the nodb project are recorded here.
 
+## v0.1.2
+
+- fix(build): create the tmp directory before running the package gate
+- fix(api): avoid double-owning the result buffer in exec and exec-with
+
 ## v0.1.1
 
 - fix(ci): check SQLite 3.54.0 by version prefix instead of host-specific build string
