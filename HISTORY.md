@@ -2,6 +2,11 @@
 
 All notable changes to the nodb project are recorded here.
 
+## v0.1.3
+
+- build(toolchain): pin the compiler to v0.4.46 in Makefile, CI workflows and README
+- fix(tests): copy container values explicitly in the B-tree test for v0.4.46 alias-transfer semantics
+
 ## v0.1.2
 
 - fix(build): create the tmp directory before running the package gate

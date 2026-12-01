@@ -38,8 +38,10 @@ i <- [0..600): {
         -> 0
     }
     row.values.push(value.integer-value(i))
-    row.values.push(value.text-value(long-text))
-    i == 237 -> row.values.push(value.blob-value(large-blob))
+    ; v0.4.46+ treats repeated container values passed into enum constructors
+    ; as alias transfers; copy explicitly so each row owns its payload.
+    row.values.push(value.text-value(long-text - ''))
+    i == 237 -> row.values.push(value.blob-value(large-blob.clone()))
     i != 237 -> row.values.push(value.null-value())
     rows.push(row)
 }

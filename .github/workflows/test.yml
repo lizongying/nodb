@@ -19,7 +19,7 @@ jobs:
       - name: Install pinned no compiler (bundled LLVM)
         run: |
           set -euo pipefail
-          version="v0.4.45"
+          version="v0.4.46"
           asset="no-llvm-linux-amd64-${version}"
           base="https://github.com/lizongying/nolang/releases/download/${version}"
           mkdir -p bin
