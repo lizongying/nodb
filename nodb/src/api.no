@@ -6,9 +6,11 @@
 ;     Pass the original handle to every call; do not alias it.
 ;   - Result sets are safe snapshots: `db-execution.names/rows` move out of
 ;     the engine as a db-execution value and are read-only to callers.
-;   - Never store a result field in a second owner (`out` and a struct field):
-;     the same string buffer would be destroyed twice on Linux/glibc. Return
-;     the result directly and let the temporary execution be the only owner.
+;   - Never copy a result field straight into `out`: that is a shallow copy of
+;     the struct, so `out` keeps the message buffer alive only until the
+;     temporary execution is dropped (use-after-free / double free on
+;     Linux/glibc). Take the field into a local first, then rebuild the value
+;     through a struct literal, which deep-clones each heap field.
 ;   - Persistence (opening a real file, WAL, journal) is not wired here yet;
 ;     `open-db` accepts a path for API compatibility but currently builds an
 ;     in-memory database. See .agents/plans/nosql-completion.md stage 3+.
@@ -58,14 +60,26 @@ db-handle.close = () {
 db-handle.exec = (sql str) (out db-result) {
     program = parser.parse-sql(sql)
     execution = .db.execute(program, [])
-    out = execution.result
+    result = execution.result
+    out = db-result{
+        code: result.code
+        extended-code: result.extended-code
+        message: result.message
+        sql-offset: result.sql-offset
+    }
 }
 
 ; Execute SQL with bound parameters (positional ?1 / ?2 in the statement).
 db-handle.exec-with = (sql str, parameters []sql-value) (out db-result) {
     program = parser.parse-sql(sql)
     execution = .db.execute(program, parameters)
-    out = execution.result
+    result = execution.result
+    out = db-result{
+        code: result.code
+        extended-code: result.extended-code
+        message: result.message
+        sql-offset: result.sql-offset
+    }
 }
 
 ; Run SQL and return the full result set as a snapshot. There is no cursor
