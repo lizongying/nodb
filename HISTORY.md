@@ -2,6 +2,10 @@
 
 All notable changes to the nodb project are recorded here.
 
+## v0.1.1
+
+- fix(ci): check SQLite 3.54.0 by version prefix instead of host-specific build string
+
 ## v0.1.0
 
 - feat(engine): migrate the SQLite-compatible Nolang engine into a standalone nodb package

@@ -43,8 +43,12 @@ jobs:
           curl -fsSL https://www.sqlite.org/2026/sqlite-tools-linux-x64-3540000.zip \
             -o "$RUNNER_TEMP/sqlite-3.54.0.zip"
           unzip -q "$RUNNER_TEMP/sqlite-3.54.0.zip" -d "$RUNNER_TEMP/sqlite-3.54.0"
-          test "$("$RUNNER_TEMP/sqlite-3.54.0/sqlite3" --version)" \
-            = "3.54.0 2026-04-09 12:25:13 8fa8248e303219400c646a885e36dfc52eae33d83f4412e3f369b2be5373aapl (64-bit)"
+          sqlite3="$RUNNER_TEMP/sqlite-3.54.0/sqlite3"
+          "$sqlite3" --version
+          case "$("$sqlite3" --version)" in
+            3.54.0*) ;;
+            *) echo "unexpected SQLite version" >&2; exit 1 ;;
+          esac
 
       - name: Run nodb package gates
         run: make test-nosql SQLITE="$RUNNER_TEMP/sqlite-3.54.0/sqlite3"
