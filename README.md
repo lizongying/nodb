@@ -28,11 +28,11 @@ version.
 
 ## Requirements
 
-- A Nolang compiler `v0.4.46` (pinned). Either:
+- A Nolang compiler `v0.4.48` (pinned). Either:
   - run `make bootstrap-no` to download the `no-llvm` build (with bundled LLVM)
     into `bin/`; or
-  - pass `NO=/path/to/no` pointing at a `v0.4.46` compiler; or
-  - put a `v0.4.46` `no` on `PATH`.
+  - pass `NO=/path/to/no` pointing at a `v0.4.48` compiler; or
+  - put a `v0.4.48` `no` on `PATH`.
 - SQLite `3.54.0` as the canonical oracle for fixture generation
   (`/usr/bin/sqlite3` by default; override with `SQLITE=<path>`).
 

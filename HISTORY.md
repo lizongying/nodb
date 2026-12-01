@@ -2,6 +2,11 @@
 
 All notable changes to the nodb project are recorded here.
 
+## v0.1.4
+
+- build(toolchain): bump pinned compiler to v0.4.48 for MIR field-read borrow fix
+- fix(runtime): resolve Linux double-free in the public API via compiler ownership fix
+
 ## v0.1.3
 
 - build(toolchain): pin the compiler to v0.4.46 in Makefile, CI workflows and README
