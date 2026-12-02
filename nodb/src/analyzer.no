@@ -52,20 +52,20 @@ sql-analyzer.has-error = () (yes bool) {
     yes = .error-message != ''
 }
 
-sql-analyzer.fail = (message str, id i64) {
+sql-analyzer.fail = (message str, id i64) (self) {
     .error-message != '' -> return
     node = .program.node(id)
     .error-message = message
     .error-offset = node.offset
 }
 
-sql-analyzer.fail-at = (message str, offset i64) {
+sql-analyzer.fail-at = (message str, offset i64) (self) {
     .error-message != '' -> return
     .error-message = message
     .error-offset = offset
 }
 
-sql-analyzer.reset-scope = () {
+sql-analyzer.reset-scope = () (self) {
     .scope = analysis-scope{
         sources: []
     }
@@ -73,7 +73,7 @@ sql-analyzer.reset-scope = () {
     .aggregate-found = false
 }
 
-sql-analyzer.analyze-program = () {
+sql-analyzer.analyze-program = () (self) {
     i <- [0.. .program.statements.len()): {
         id = .program.statements[i]: {
             ok -> it
@@ -88,7 +88,7 @@ sql-analyzer.analyze-program = () {
     }
 }
 
-sql-analyzer.analyze-statement = (id i64) {
+sql-analyzer.analyze-statement = (id i64) (self) {
     node = .program.node(id)
     kind = node.kind
     {
@@ -122,7 +122,7 @@ sql-analyzer.analyze-statement = (id i64) {
     }
 }
 
-sql-analyzer.analyze-select = (id i64) {
+sql-analyzer.analyze-select = (id i64) (self) {
     node = .program.node(id)
     .program.child(id, 0) >= 0 -> .fail('CTE analysis is not implemented yet', id)
     .has-error() -> return
@@ -150,7 +150,7 @@ sql-analyzer.analyze-select = (id i64) {
     offset-id >= 0 -> .analyze-expression(offset-id)
 }
 
-sql-analyzer.bind-from = (id i64) {
+sql-analyzer.bind-from = (id i64) (self) {
     node = .program.node(id)
     {
         node.kind == sql-from-table -> {
@@ -205,7 +205,7 @@ sql-analyzer.bind-from = (id i64) {
     }
 }
 
-sql-analyzer.analyze-using-list = (id i64) {
+sql-analyzer.analyze-using-list = (id i64) (self) {
     node = .program.node(id)
     i <- [0..node.kids.len()): {
         column-id = node.kids[i]: {
@@ -224,7 +224,7 @@ sql-analyzer.analyze-using-list = (id i64) {
     }
 }
 
-sql-analyzer.analyze-projection-list = (id i64) {
+sql-analyzer.analyze-projection-list = (id i64) (self) {
     id < 0 -> {
         .fail('SELECT requires a projection list', id)
         return
@@ -309,7 +309,7 @@ sql-analyzer.expression-name = (id i64) (name str) {
     }
 }
 
-sql-analyzer.analyze-expression-list = (id i64) {
+sql-analyzer.analyze-expression-list = (id i64) (self) {
     node = .program.node(id)
     i <- [0..node.kids.len()): {
         child = node.kids[i]: {
@@ -339,7 +339,7 @@ sql-analyzer.output-alias-index = (name str) (index i64) {
     }
 }
 
-sql-analyzer.analyze-order-list = (id i64) {
+sql-analyzer.analyze-order-list = (id i64) (self) {
     node = .program.node(id)
     i <- [0..node.kids.len()): {
         item-id = node.kids[i]: {
@@ -373,7 +373,7 @@ sql-analyzer.analyze-order-list = (id i64) {
     }
 }
 
-sql-analyzer.analyze-expression = (id i64) {
+sql-analyzer.analyze-expression = (id i64) (self) {
     id < 0 -> return
     node = .program.node(id)
     {
@@ -454,7 +454,7 @@ sql-analyzer.analyze-expression = (id i64) {
     }
 }
 
-sql-analyzer.analyze-function = (node sql-node) {
+sql-analyzer.analyze-function = (node sql-node) (self) {
     name = node.text.to-upper()
     i <- [0..node.kids.len()): {
         argument = node.kids[i]: {
@@ -560,7 +560,7 @@ sql-analyzer.resolve-column = (name str) (source-out i64, column-out i64, matche
     }
 }
 
-sql-analyzer.analyze-values = (id i64) {
+sql-analyzer.analyze-values = (id i64) (self) {
     node = .program.node(id)
     i <- [0..node.kids.len()): {
         row-id = node.kids[i]: {
@@ -576,7 +576,7 @@ sql-analyzer.analyze-values = (id i64) {
     }
 }
 
-sql-analyzer.analyze-insert = (node sql-node) {
+sql-analyzer.analyze-insert = (node sql-node) (self) {
     table-index = .catalog.find-table(node.text)
     table-index < 0 -> {
         .fail-at('no such table: ' - node.text, node.offset)
@@ -603,7 +603,7 @@ sql-analyzer.analyze-insert = (node sql-node) {
     node.c >= 0 -> .analyze-select(node.c)
 }
 
-sql-analyzer.analyze-update = (node sql-node) {
+sql-analyzer.analyze-update = (node sql-node) (self) {
     table-index = .catalog.find-table(node.text)
     table-index < 0 -> {
         .fail-at('no such table: ' - node.text, node.offset)
@@ -634,7 +634,7 @@ sql-analyzer.analyze-update = (node sql-node) {
     node.c >= 0 -> .analyze-expression(node.c)
 }
 
-sql-analyzer.analyze-delete = (node sql-node) {
+sql-analyzer.analyze-delete = (node sql-node) (self) {
     table-index = .catalog.find-table(node.text)
         table-index < 0 -> {
         .fail-at('no such table: ' - node.text, node.offset)
@@ -651,7 +651,7 @@ sql-analyzer.analyze-delete = (node sql-node) {
     node.c >= 0 -> .analyze-expression(node.c)
 }
 
-sql-analyzer.analyze-create-table = (node sql-node) {
+sql-analyzer.analyze-create-table = (node sql-node) (self) {
     .catalog.find-table(node.text) >= 0 -> {
         .fail-at('table already exists: ' - node.text, node.offset)
         return

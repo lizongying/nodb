@@ -1,0 +1,211 @@
+; nodb CLI — a thin command-line front end for the pure-Nolang engine.
+;
+; Scope (v1): the engine is IN-MEMORY ONLY. `open-db` currently ignores its
+; path argument (see nodb/src/api.no), so data does not survive process exit.
+; This CLI is useful for trying SQL, running a .sql script, and diffing output
+; against sqlite3 — it is not a drop-in replacement for the sqlite3 CLI.
+;
+; Known issue (pinned compiler): each DB.query leaks heap inside the
+; engine (nodb struct vec fields are outside the compiler's owned-%vec leaf
+; allowlist). Short one-shot invocations are fine; a long REPL grows memory.
+;
+; Build: no build -o dist/nodb main.no
+; Run:   nodb 'SELECT 1'
+;        nodb -f script.sql
+;        nodb                       (REPL on stdin)
+
+# std/args
+# std/bufio
+# std/fs
+# std/io
+# std/os
+# std/str
+
+# nodb/src/api
+# nodb/src/db
+# nodb/src/exec
+# nodb/src/value
+# nodb/src/error codes
+
+CLI-VERSION = 'v0.1.5+cli'
+
+; The handle owns mutable engine state and must never be copied. Pass this
+; original value to every call.
+DB = open-memory()
+
+print-usage = () {
+    print('nodb ' - CLI-VERSION - ' - pure Nolang SQLite-compatible engine (in-memory)')
+    print('')
+    print('Usage:')
+    print('  nodb                 execute SQL lines from stdin (REPL or pipe)')
+    print('  nodb SQL             execute one statement or a semicolon-separated batch')
+    print('  nodb -f FILE.sql     execute a SQL script')
+    print('  nodb --version       print version and exit')
+    print('  nodb --help          print this help and exit')
+    print('')
+    print('Data is in-memory only; closing the process discards every table.')
+}
+
+; Render one SQL value in SQLite list-mode style. Kept separate from the
+; engine so the CLI can choose its own display policy (e.g. NULL as empty
+; text, matching the canonical fixtures).
+value-text = (value sql-value) (out str) {
+    value: {
+        sql-null -> out = ''
+
+        integer(number) -> out = number.to-str()
+
+        real(number) -> {
+            out = number.to-str()
+            ! out.contains('.') && ! out.contains('e') && ! out.contains('E') -> out = out - '.0'
+        }
+
+        text(content) -> out = content
+
+        blob(bytes) -> out = bytes.to-str()
+    }
+}
+
+; Print an execution result. Errors go to stderr; SELECT result sets go to
+; stdout as '|'-separated rows with a header, matching SQLite list mode.
+print-result = (execution db-execution) (failed bool) {
+    failed = false
+    execution.result.is-error() -> {
+        eprint('Error: ' - execution.result.message)
+        failed = true
+        return
+    }
+
+    execution.names.len() == 0 -> return
+
+    print(execution.names.join('|'))
+
+    i <- [0..execution.rows.len()): {
+        execution.rows[i]: {
+            ok(found-row) -> {
+                cells []str = []
+                j <- [0..found-row.values.len()): {
+                    found-row.values[j]: {
+                        ok(found-value) -> cells.push(value-text(found-value))
+
+                        -> cells.push('')
+                    }
+                }
+                print(cells.join('|'))
+            }
+
+            -> _
+        }
+    }
+}
+
+; Execute one SQL string on the single shared handle.
+run-sql = (sql str) (failed bool) {
+    failed = false
+    trimmed = sql.trim()
+    trimmed.empty() -> return
+    execution = DB.query(trimmed)
+    failed = print-result(execution)
+}
+
+; REPL: prompt only on a real terminal, so `echo ... | nodb` stays scriptable.
+; bufio.reader is used instead of fs.get-line(): the latter's builtin mallocs
+; a 4096-byte buffer per call that LSan reports as leaked (20.56 MB / 5000
+; calls), and its EOF option is not wired correctly so a piped loop spins.
+run-repl = () (failed bool) {
+    failed = false
+    interactive = os.ttyname(fs.STDIN-FD).empty() == false
+    buf []byte = with-len(4096)
+    reader = bufio.reader.init(fs.STDIN-FD, buf)
+    interactive -> print('nodb ' - CLI-VERSION - ' - in-memory; .quit to exit')
+    !! {
+        interactive -> io.out('nodb> ')
+        line-opt = reader.read-line()
+        line-opt: {
+            nil -> break
+
+            err -> break
+
+            ok(line) -> {
+                text = line.trim()
+                text == '.quit' || text == '.exit' -> break
+                failed = failed || run-sql(text)
+            }
+        }
+    }
+    reader.close()
+}
+
+; ── argument dispatch ────────────────────────────────────────────────────
+Failed = false
+
+count = args.count()
+count == 1 -> Failed = run-repl()
+
+count == 2 -> {
+    first str = ''
+    opt = args.get(1)
+    opt: { ok -> first = it -> _ }
+
+    first == '--version' || first == '-V' -> {
+        print(CLI-VERSION)
+        return
+    }
+
+    first == '--help' || first == '-h' -> {
+        print-usage()
+        return
+    }
+
+    first == '-f' -> {
+        eprint('Error: -f requires a file path')
+        exit(2)
+    }
+
+    first.starts-with('-') -> {
+        eprint('Error: unknown option ' - first)
+        print-usage()
+        exit(2)
+    }
+
+    Failed = run-sql(first)
+}
+
+count == 3 -> {
+    first str = ''
+    opt = args.get(1)
+    opt: { ok -> first = it -> _ }
+
+    first != '-f' -> {
+        eprint('Error: unexpected extra argument')
+        print-usage()
+        exit(2)
+    }
+
+    path str = ''
+    opt-path = args.get(2)
+    opt-path: { ok -> path = it -> _ }
+
+    source = fs.read-str(path)
+    source: {
+        ok(content) -> Failed = run-sql(content)
+
+        nil -> {
+            eprint('Error: empty SQL file: ' - path)
+            Failed = true
+        }
+
+        err -> {
+            eprint('Error: cannot read ' - path - ': ' - it.msg())
+            Failed = true
+        }
+    }
+}
+
+count > 3 -> {
+    eprint('Error: too many arguments')
+    print-usage()
+    exit(2)
+}
+
+Failed -> exit(1)

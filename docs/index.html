@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>nodb — SQLite-compatible engine written in Nolang</title>
+  <meta name="description" content="nodb 是一個完全以 Nolang 實作、與 SQLite 相容的資料庫引擎。無 SQLite FFI、無第三方依賴、無 GC。">
+  <link rel="icon" href="https://lizongying.github.io/nolang/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark">n</span>
+        <span>nodb</span>
+      </a>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#quickstart">Quick start</a>
+        <a href="#library">As a library</a>
+        <a href="#compatibility">Compatibility</a>
+        <a class="nav-github" href="https://github.com/lizongying/nodb" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="container hero-inner">
+        <p class="eyebrow">Pure Nolang · SQLite-compatible · No GC</p>
+        <h1>A SQLite-compatible engine,<br><span class="accent">written entirely in Nolang.</span></h1>
+        <p class="lead">
+          nodb 是一個自包含的 SQLite 相容資料庫引擎，以純 Nolang 實作於 <code>nodb/</code> 套件中。
+          沒有 SQLite FFI、沒有第三方依賴、沒有垃圾回收。
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#quickstart">Quick start</a>
+          <a class="btn btn-ghost" href="https://github.com/lizongying/nodb" target="_blank" rel="noopener">View on GitHub ↗</a>
+        </div>
+        <div class="hero-meta">
+          <span class="badge">v0.1.5</span>
+          <span class="badge">compiler v0.4.49</span>
+          <span class="badge">SQLite 3.54.0 oracle</span>
+          <span class="badge">Apache-2.0</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="container">
+        <h2 class="section-title">為什麼 nodb</h2>
+        <div class="grid grid-3">
+          <article class="card">
+            <div class="card-icon">N</div>
+            <h3>純 Nolang</h3>
+            <p>引擎與 CLI 完全以 Nolang 編寫，無 SQLite FFI、無 C 依賴、無外部執行期。</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">S</div>
+            <h3>SQLite 相容</h3>
+            <p>以 SQLite 3.54.0 為標準 oracle，凍結 stage1 / stage3 差異測試；涵蓋 105 個結果碼。</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">G</div>
+            <h3>無 GC</h3>
+            <p>借助 Nolang 的 deferred move 與 scope-exit destruction 管理記憶體，無垃圾回收停頓。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickstart" class="section section-alt">
+      <div class="container">
+        <h2 class="section-title">Quick start</h2>
+        <p class="section-lead">下載 CLI 後即可試試 SQL。引擎目前為<strong>純記憶體</strong>：行程結束後資料即丟失。</p>
+
+        <h3 class="block-title">CLI</h3>
+        <div class="code-block">
+<pre><code># 單次執行
+nodb 'SELECT 1;'
+
+# 執行 SQL 腳本
+nodb -f script.sql
+
+# 管線輸入
+printf 'SELECT 1;\n' | nodb
+
+# 互動式 REPL（.quit 離開）
+nodb</code></pre>
+        </div>
+        <p class="note">
+          CLI 適用於嘗試 SQL 與 sqlite3 比對輸出，<strong>不是</strong> sqlite3 CLI 的替代品。
+          長時間 REPL 或大量查詢存在已知記憶體流失（見 README）。
+        </p>
+
+        <h3 class="block-title">從原始碼建立 / 測試</h3>
+        <div class="code-block">
+<pre><code>make bootstrap-no   # 下載固定的 v0.4.49 編譯器
+make test-nosql     # 完整門禁：build --check、vet、test、fixture diff</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="library" class="section">
+      <div class="container">
+        <h2 class="section-title">As a Nolang library</h2>
+        <p class="section-lead">以 Nolang 套件形式加入 nodb，並直接使用公開 API。</p>
+        <div class="code-block">
+<pre><code>no add nodb:v0.1.5@github.com/lizongying/nodb</code></pre>
+        </div>
+        <div class="code-block">
+<pre><code class="language-nolang"># nodb/src/api
+# nodb/src/btree
+
+DB = open-memory()
+DB.exec('CREATE TABLE t (id INTEGER, name TEXT)')
+DB.exec("INSERT INTO t VALUES (1, 'Alice')")
+result = DB.query('SELECT name FROM t WHERE id = 1')</code></pre>
+        </div>
+        <p class="note">
+          公開 API 包含 <code>open-db</code> / <code>open-memory</code> / <code>close</code> /
+          <code>exec</code> / <code>query</code> / <code>prepare</code> / <code>bind</code> /
+          <code>changes</code> 等。目前 <code>open-db</code> 的路徑參數仍為佔位符。
+        </p>
+      </div>
+    </section>
+
+    <section id="compatibility" class="section section-alt">
+      <div class="container">
+        <h2 class="section-title">Compatibility</h2>
+        <p class="section-lead">明確列出已實作與尚未實作的範圍。完整清單見
+          <a href="https://github.com/lizongying/nodb/blob/main/nodb/COMPATIBILITY.md" target="_blank" rel="noopener">COMPATIBILITY.md ↗</a>。</p>
+        <div class="grid grid-2">
+          <div class="compat-col">
+            <h3 class="compat-yes">✓ Implemented &amp; gated</h3>
+            <ul>
+              <li>值 / affinity / 比較 / 真假值，105 個 SQLite 結果碼</li>
+              <li>Tokenizer、flat AST、parser、schema catalog</li>
+              <li>SELECT / INSERT / UPDATE / DELETE、運算式與彙總</li>
+              <li>Record + varint codec、pager、page cache、B-tree</li>
+              <li>原子性保證、SQLite oracle 差異測試</li>
+              <li>公開 <code>db-handle</code> API</li>
+            </ul>
+          </div>
+          <div class="compat-col">
+            <h3 class="compat-no">✗ Not yet implemented</h3>
+            <ul>
+              <li>CTE / WITH、JOIN</li>
+              <li>TRIGGER、ALTER TABLE、CREATE INDEX、VIEW</li>
+              <li>交易 / savepoint / rollback journal / 崩潰恢復</li>
+              <li>WAL、shared memory、checkpoint、鎖定與並行</li>
+              <li>持久化 API（目前僅純記憶體）</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section cta">
+      <div class="container cta-inner">
+        <h2>開始使用 nodb</h2>
+        <p>查看原始碼、提出 issue，或下載最新的 release 資產。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/lizongying/nodb/releases" target="_blank" rel="noopener">Download release ↗</a>
+          <a class="btn btn-ghost" href="https://github.com/lizongying/nodb" target="_blank" rel="noopener">Source &amp; docs ↗</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>nodb — Apache-2.0</span>
+      <span>Built with Nolang · <a href="https://github.com/lizongying/nolang" target="_blank" rel="noopener">Nolang ↗</a></span>
+    </div>
+  </footer>
+</body>
+</html>

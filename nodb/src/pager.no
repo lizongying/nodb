@@ -109,12 +109,12 @@ open-pager = (path str, writable bool) (out db-pager) {
     }
 }
 
-db-pager.fail = (code-name str, message str) {
+db-pager.fail = (code-name str, message str) (self) {
     self.result.is-ok() == false -> return
     self.result = make-result(codes.lookup-code(code-name), message)
 }
 
-db-pager.flush-page = (page db-page) {
+db-pager.flush-page = (page db-page) (self) {
     self.open == false -> {
         self.fail('IOERR', 'pager is closed')
         return
@@ -147,7 +147,7 @@ db-pager.flush-page = (page db-page) {
     }
 }
 
-db-pager.evict-one = () {
+db-pager.evict-one = () (self) {
     i <- [0..self.cache.pages.len()): {
         page = self.cache.page(i)
         page.pinned -> continue
@@ -159,7 +159,7 @@ db-pager.evict-one = () {
     self.fail('FULL', 'all pager pages are pinned')
 }
 
-db-pager.store-page = (number i64, data []byte, dirty bool) {
+db-pager.store-page = (number i64, data []byte, dirty bool) (self) {
     index = self.cache.find(number)
     index < 0 -> {
         self.cache.pages.len() >= self.cache.capacity -> self.evict-one()
@@ -171,7 +171,7 @@ db-pager.store-page = (number i64, data []byte, dirty bool) {
     self.cache.put(page)
 }
 
-db-pager.read-page = (number i64) (out pager-page-result) {
+db-pager.read-page = (number i64) (self, out pager-page-result) {
     self.open == false -> {
         out = io-error
         return
@@ -220,12 +220,12 @@ db-pager.read-page = (number i64) (out pager-page-result) {
     out = valid(copy-page-bytes(page.data))
 }
 
-db-pager.ensure-page-number = (number i64) {
+db-pager.ensure-page-number = (number i64) (self) {
     number > self.page-count -> self.page-count = number
     self.truncate-pages >= 0 && self.truncate-pages < self.page-count -> self.truncate-pages = self.page-count
 }
 
-db-pager.allocate-page = () (number i64) {
+db-pager.allocate-page = () (self, number i64) {
     number = self.page-count + 1: {
         ok -> it
 
@@ -234,7 +234,7 @@ db-pager.allocate-page = () (number i64) {
     self.ensure-page-number(number)
 }
 
-db-pager.write-page = (number i64, data []byte) {
+db-pager.write-page = (number i64, data []byte) (self) {
     self.open == false -> {
         self.fail('IOERR', 'pager is closed')
         return
@@ -256,7 +256,7 @@ db-pager.write-page = (number i64, data []byte) {
     self.truncate-pages >= 0 && self.truncate-pages < self.page-count -> self.truncate-pages = self.page-count
 }
 
-db-pager.truncate = (page-count i64) {
+db-pager.truncate = (page-count i64) (self) {
     self.open == false -> {
         self.fail('IOERR', 'pager is closed')
         return
@@ -283,7 +283,7 @@ db-pager.truncate = (page-count i64) {
     }
 }
 
-db-pager.commit = () {
+db-pager.commit = () (self) {
     self.open == false -> {
         self.fail('IOERR', 'pager is closed')
         return
@@ -324,7 +324,7 @@ db-pager.commit = () {
     }
 }
 
-db-pager.close = () {
+db-pager.close = () (self) {
     self.open == false -> return
     self.commit()
     closed = raw.raw-close(self.fd)

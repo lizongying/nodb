@@ -2,12 +2,13 @@ name: Release
 
 # Tag-driven release for the pure-Nolang nodb engine.
 #
-# nodb is a library, not a CLI, so there are no platform binaries to ship.
-# The release asset is the platform-independent precompiled AST package
-# produced by `no pack`, which is what `no add nodb:<tag>@github.com/lizongying/nodb`
-# downloads. A full gate runs before anything is published, and the compiler /
-# SQLite oracle are pinned so the published AST is reproducible.
+# Two kinds of assets are published:
+#   - nodb-<os>-<arch>[.exe]: the CLI built from the root `main.no`;
+#   - nodb-ast.zip: the platform-independent precompiled AST package consumed by
+#     `no add nodb:<tag>@github.com/lizongying/nodb`.
 #
+# A full gate runs before anything is published, and the compiler / SQLite
+# oracle are pinned so the published AST and binaries are reproducible.
 # Layout follows lizongying/notools .github/workflows/build.yml: tag trigger,
 # pinned toolchain, artifact summary/checksums, and softprops release publish.
 
@@ -28,7 +29,7 @@ jobs:
       - name: Install pinned no compiler (bundled LLVM)
         run: |
           set -euo pipefail
-          version="v0.4.48"
+          version="v0.4.49"
           asset="no-llvm-linux-amd64-${version}"
           base="https://github.com/lizongying/nolang/releases/download/${version}"
           mkdir -p bin
@@ -60,29 +61,36 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up pinned nolang for pack
-        uses: lizongying/nolang/.github/actions/setup-nolang@main
+      # One self-contained action downloads the pinned compiler, packs the
+      # library, and cross-compiles main.no for all six native targets.
+      - name: Build CLI binaries and AST package
+        uses: lizongying/nolang/.github/actions/build-nolang@main
         with:
-          version: "v0.4.48"
-          flavor: embedded
+          version: "v0.4.49"
+          entry: main.no
+          pack-entry: nodb
+          name: nodb
+          targets: "linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64"
+          output-dir: dist
+          fail-on-error: "true"
+          windows-pdb: "false"
 
-      - name: Pack AST package
+      - name: Verify release assets
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist
-          no version
-          no pack -o dist/nodb-ast.zip nodb
           test -s dist/nodb-ast.zip
           echo "--- AST package entries ---"
           unzip -l dist/nodb-ast.zip
+          echo "--- CLI binaries ---"
+          ls -lh dist/nodb-*
 
       - name: Generate checksums and build asset summary
         shell: bash
         run: |
           set -euo pipefail
           cd dist
-          sha256sum nodb-ast.zip > checksums-sha256.txt
+          sha256sum nodb-* > checksums-sha256.txt
           echo "============================================"
           echo "  Release Asset Summary"
           echo "============================================"
@@ -94,14 +102,28 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           files: |
-            dist/nodb-ast.zip
+            dist/nodb-*
             dist/checksums-sha256.txt
           body: |
             ## nodb ${{ github.ref_name }}
 
             纯 [Nolang](https://github.com/lizongying/nolang) 实现的 SQLite 兼容数据库引擎：无 SQLite FFI、无第三方依赖、无 GC。
 
-            本仓库发布的是**平台无关的预编译 AST 包**（`nodb-ast.zip`），不是平台二进制。当前实现边界（事务、WAL、索引、JOIN/CTE 等尚未完成）见 [COMPATIBILITY.md](https://github.com/lizongying/nodb/blob/main/nodb/COMPATIBILITY.md)。
+            本 release 同时提供：
+
+            - **CLI 可执行文件**：`nodb-linux-amd64`、`nodb-linux-arm64`、`nodb-darwin-amd64`、`nodb-darwin-arm64`、`nodb-windows-amd64.exe`、`nodb-windows-arm64.exe`
+            - **平台无关的预编译 AST 包**：`nodb-ast.zip`
+
+            ### CLI 用法
+
+            ```bash
+            nodb 'SELECT 1'                       # 一次性执行
+            nodb -f script.sql                    # 执行 SQL 脚本
+            printf 'SELECT 1;\n' | nodb           # 管道输入
+            nodb                                  # 交互式 REPL（.quit 退出）
+            ```
+
+            引擎目前是**纯内存**的：`open-db` 的路径参数只是占位，进程退出后数据即丢失；CLI 不是 sqlite3 CLI 的替代品。长时间 REPL 或大批量查询存在已知的引擎内存泄漏（当前编译器未释放 nodb 结构体中的 vec 字段），详见 README。当前实现边界（事务、WAL、索引、JOIN/CTE 等尚未完成）见 [COMPATIBILITY.md](https://github.com/lizongying/nodb/blob/main/nodb/COMPATIBILITY.md)。
 
             ### 作为 Nolang 依赖使用
 

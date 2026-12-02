@@ -4,6 +4,8 @@ A self-contained SQLite-compatible database engine written entirely in
 [Nolang](https://github.com/lizongying/nolang). No SQLite FFI, no dependencies,
 no GC — the engine lives under `nodb/` as a pure Nolang package.
 
+**Documentation**: [lizongying.github.io/nodb](https://lizongying.github.io/nodb/)
+
 The project is under active development; see
 [COMPATIBILITY.md](nodb/COMPATIBILITY.md) for the exact implemented /
 not-yet-implemented surface and the canonical oracle.
@@ -28,11 +30,11 @@ version.
 
 ## Requirements
 
-- A Nolang compiler `v0.4.48` (pinned). Either:
+- A Nolang compiler `v0.4.49` (pinned). Either:
   - run `make bootstrap-no` to download the `no-llvm` build (with bundled LLVM)
     into `bin/`; or
-  - pass `NO=/path/to/no` pointing at a `v0.4.48` compiler; or
-  - put a `v0.4.48` `no` on `PATH`.
+  - pass `NO=/path/to/no` pointing at a `v0.4.49` compiler; or
+  - put a `v0.4.49` `no` on `PATH`.
 - SQLite `3.54.0` as the canonical oracle for fixture generation
   (`/usr/bin/sqlite3` by default; override with `SQLITE=<path>`).
 
@@ -86,9 +88,37 @@ plan in `.agents/plans/nosql-completion.md`. Do not report them as supported.
 ## Releases
 
 Pushing a `v*` tag runs `.github/workflows/release.yml`: the full gate above
-must pass, then `no pack` publishes a platform-independent `nodb-ast.zip`
-plus `checksums-sha256.txt` on the GitHub Release. nodb is a library, so no
-platform binaries are shipped.
+must pass, then the release job cross-compiles the root `main.no` CLI for six
+platforms and packs the library. Each GitHub Release carries:
+
+- `nodb-linux-amd64`, `nodb-linux-arm64`, `nodb-darwin-amd64`,
+  `nodb-darwin-arm64`, `nodb-windows-amd64.exe`, `nodb-windows-arm64.exe`
+  — the CLI binaries (built with the pinned `v0.4.49` compiler);
+- `nodb-ast.zip` — the platform-independent precompiled AST package;
+- `checksums-sha256.txt` — SHA-256 for every asset above.
+
+### CLI
+
+```bash
+nodb 'SELECT 1'                       # one-shot: statement or ; batch
+nodb -f script.sql                    # execute a SQL script
+printf 'SELECT 1;\n' | nodb           # scriptable stdin
+nodb                                  # REPL on a terminal (.quit to exit)
+```
+
+The engine is **in-memory only**: `open-db` treats its path argument as a
+placeholder, so tables are discarded when the process exits. This CLI is for
+trying SQL and diffing against `sqlite3`, not a drop-in replacement.
+
+Known issue: with the pinned compiler, the engine leaks heap on every
+`DB.query` because struct fields holding vectors are outside the compiler's
+owned-`%vec` leaf allowlist. Measured 6.74 MB per 5000 `SELECT 1` calls via
+LeakSanitizer on v0.4.48; v0.4.49 does not change this ownership behaviour.
+A long-running REPL or large batch will grow memory; a tracked follow-up is to
+extend the compiler's clone/drop ownership rollout to nodb's structs and re-pin
+the compiler.
+
+### As a Nolang library
 
 ```bash
 no add nodb:<tag>@github.com/lizongying/nodb

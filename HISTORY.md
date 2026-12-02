@@ -2,6 +2,13 @@
 
 All notable changes to the nodb project are recorded here.
 
+## v0.1.5
+
+- build(toolchain): bump pinned compiler to v0.4.49 (explicit `self` for receiver mutation)
+- refactor(src): declare explicit `self` on methods that mutate their receiver for v0.4.49
+- feat(docs): add a static HTML documentation homepage with GitHub Pages deployment
+- feat(cli): publish cross-platform CLI binaries alongside the AST package
+
 ## v0.1.4
 
 - build(toolchain): bump pinned compiler to v0.4.48 for MIR field-read borrow fix

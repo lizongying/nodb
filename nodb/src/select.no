@@ -19,7 +19,7 @@ exec-sort-row {
     keys []sql-value
 }
 
-memory-db.project-row = (context exec-context, list-id i64) (out db-row) {
+memory-db.project-row = (context exec-context, list-id i64) (self, out db-row) {
     out = empty-db-row()
     work = context
     list = .program.node(list-id)
@@ -112,7 +112,7 @@ memory-db.returning-names = (table db-table, list-id i64) (names []str) {
     }
 }
 
-memory-db.append-returning = (table db-table, list-id i64, row db-row) {
+memory-db.append-returning = (table db-table, list-id i64, row db-row) (self) {
     list-id < 0 -> return
     .names.len() == 0 -> .names = .returning-names(table, list-id)
     context = new-exec-context(.program, .catalog)
@@ -183,7 +183,7 @@ memory-db.compare-sort-keys = (left []sql-value, right []sql-value, order-node s
     }
 }
 
-memory-db.make-sort-row = (row db-row, context exec-context, order-id i64) (out exec-sort-row) {
+memory-db.make-sort-row = (row db-row, context exec-context, order-id i64) (self, out exec-sort-row) {
     out = exec-sort-row{
         row: row
         keys: []
@@ -318,7 +318,7 @@ memory-db.contains-row-values = (rows []db-row, values []sql-value) (found bool)
     }
 }
 
-memory-db.execute-values = (node sql-node) {
+memory-db.execute-values = (node sql-node) (self) {
     list = .program.node(node.a)
     .names = []
     width = 0
@@ -374,7 +374,7 @@ memory-db.execute-values = (node sql-node) {
     width == 0 -> .fail('VALUES requires at least one row', node.offset)
 }
 
-memory-db.execute-select = (id i64) {
+memory-db.execute-select = (id i64) (self) {
     node = .program.node(id)
     node.kind == sql-values -> {
         .execute-values(node)

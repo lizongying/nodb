@@ -35,7 +35,7 @@ tokenizer.new = (source str) (out tokenizer) {
     }
 }
 
-tokenizer.advance = (n i64) {
+tokenizer.advance = (n i64) (self) {
     delta = .pos + n
     .pos = delta: {
         ok -> it
@@ -86,17 +86,17 @@ tokenizer.add = (kind token-kind, start i64, end i64, text str) {
     })
 }
 
-tokenizer.fail = (message str) {
+tokenizer.fail = (message str) (self) {
     .fail-at(message, .pos)
 }
 
-tokenizer.fail-at = (message str, offset i64) {
+tokenizer.fail-at = (message str, offset i64) (self) {
     .error-message != '' -> return
     .error-message = message
     .error-offset = offset
 }
 
-tokenizer.scan-all = () {
+tokenizer.scan-all = () (self) {
     !! {
         .error-message != '' -> return
         .scan-skip()
@@ -112,7 +112,7 @@ tokenizer.scan-all = () {
     })
 }
 
-tokenizer.scan-skip = () {
+tokenizer.scan-skip = () (self) {
     !! {
         b = .peek(0)
         {
@@ -150,7 +150,7 @@ tokenizer.scan-skip = () {
     }
 }
 
-tokenizer.scan-one = () (made bool) {
+tokenizer.scan-one = () (self, made bool) {
     .pos >= .source.len-bytes() -> return
     start = .pos
     b = .peek(0)
@@ -199,7 +199,7 @@ tokenizer.word-continue = (b byte) (yes bool) {
     }
 }
 
-tokenizer.scan-word = () (made bool) {
+tokenizer.scan-word = () (self, made bool) {
     start = .pos
     .advance(1)
     (.pos < .source.len-bytes()) {
@@ -211,7 +211,7 @@ tokenizer.scan-word = () (made bool) {
     made = true
 }
 
-tokenizer.scan-parameter = () (made bool) {
+tokenizer.scan-parameter = () (self, made bool) {
     start = .pos
     sigil = .peek(0)
     .advance(1)
@@ -243,7 +243,7 @@ tokenizer.scan-parameter = () (made bool) {
     made = true
 }
 
-tokenizer.scan-number = () (made bool) {
+tokenizer.scan-number = () (self, made bool) {
     start = .pos
     .peek(0) == 48 && (.peek(1) == 120 || .peek(1) == 88) -> {
         .advance(2)
@@ -310,7 +310,7 @@ tokenizer.scan-number = () (made bool) {
     made = true
 }
 
-tokenizer.scan-quoted = (open byte, close byte, kind token-kind, doubled bool) (made bool) {
+tokenizer.scan-quoted = (open byte, close byte, kind token-kind, doubled bool) (self, made bool) {
     start = .pos
     .advance(1)
     bytes []byte = with-cap(16)
@@ -354,7 +354,7 @@ tokenizer.scan-quoted = (open byte, close byte, kind token-kind, doubled bool) (
     made = true
 }
 
-tokenizer.scan-blob = () (made bool) {
+tokenizer.scan-blob = () (self, made bool) {
     start = .pos
     .advance(2)
     bytes []byte = with-cap(16)
@@ -405,7 +405,7 @@ tokenizer.scan-blob = () (made bool) {
     made = true
 }
 
-tokenizer.scan-operator = () (made bool) {
+tokenizer.scan-operator = () (self, made bool) {
     start = .pos
     a = .peek(0)
     b = .peek(1)

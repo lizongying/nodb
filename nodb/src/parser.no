@@ -73,17 +73,17 @@ sql-parser.at-end = () (yes bool) {
     yes = .peek(0).kind == tok-eof
 }
 
-sql-parser.advance = () {
+sql-parser.advance = () (self) {
     .pos = add-wrap(.pos, 1)
 }
 
-sql-parser.fail = (message str) {
+sql-parser.fail = (message str) (self) {
     .error-message != '' -> return
     .error-message = message
     .error-offset = .peek(0).offset
 }
 
-sql-parser.fail-at = (message str, offset i64) {
+sql-parser.fail-at = (message str, offset i64) (self) {
     .error-message != '' -> return
     .error-message = message
     .error-offset = offset
@@ -99,21 +99,21 @@ sql-parser.punct = (text str) (yes bool) {
     current.kind == tok-punctuation -> yes = current.text == text
 }
 
-sql-parser.accept-word = (text str) (yes bool) {
+sql-parser.accept-word = (text str) (self, yes bool) {
     yes = .word(text)
     yes -> .advance()
 }
 
-sql-parser.accept-punct = (text str) (yes bool) {
+sql-parser.accept-punct = (text str) (self, yes bool) {
     yes = .punct(text)
     yes -> .advance()
 }
 
-sql-parser.expect-word = (text str) {
+sql-parser.expect-word = (text str) (self) {
     .accept-word(text) == false -> .fail('expected ' - text)
 }
 
-sql-parser.expect-punct = (text str) {
+sql-parser.expect-punct = (text str) (self) {
     .accept-punct(text) == false -> .fail('expected ' - text)
 }
 
@@ -122,11 +122,11 @@ sql-parser.identifier = () (yes bool) {
     yes = current.kind == tok-word || current.kind == tok-quoted-identifier
 }
 
-sql-parser.expect-identifier = () {
+sql-parser.expect-identifier = () (self) {
     .identifier() == false -> .fail('expected identifier')
 }
 
-sql-parser.parse-name = () {
+sql-parser.parse-name = () (self) {
     .last-name = ''
     .expect-identifier()
     .error-message != '' -> return
@@ -144,7 +144,7 @@ sql-parser.parse-name = () {
     }
 }
 
-sql-parser.add-node = (kind sql-node-kind, text str, a i64, b i64, c i64, flags i64, kids []i64, literal []byte, offset i64) {
+sql-parser.add-node = (kind sql-node-kind, text str, a i64, b i64, c i64, flags i64, kids []i64, literal []byte, offset i64) (self) {
     .last-node = .program.nodes.len()
     .program.push-node(sql-node{
         kind: kind
@@ -159,11 +159,11 @@ sql-parser.add-node = (kind sql-node-kind, text str, a i64, b i64, c i64, flags 
     })
 }
 
-sql-parser.add-list = (items []i64) {
+sql-parser.add-list = (items []i64) (self) {
     .add-node(sql-list, '', -1, -1, -1, 0, items, [], -1)
 }
 
-sql-parser.add-parameter = (text str, offset i64) {
+sql-parser.add-parameter = (text str, offset i64) (self) {
     index i64 = -1
     text.len() == 0 -> {
         .fail('invalid SQL parameter')
@@ -210,7 +210,7 @@ sql-parser.add-parameter = (text str, offset i64) {
     .add-node(sql-parameter, text, -1, -1, -1, index, [], [], offset)
 }
 
-sql-parser.parse-all = () {
+sql-parser.parse-all = () (self) {
     !! {
         .at-end() -> break
         .parse-statement()
@@ -222,7 +222,7 @@ sql-parser.parse-all = () {
     }
 }
 
-sql-parser.parse-statement = () {
+sql-parser.parse-statement = () (self) {
     .last-node = -1
     {
         .word('SELECT') || .word('WITH') || .word('VALUES') -> .parse-select()
@@ -283,7 +283,7 @@ sql-parser.operator-precedence = (current token) (precedence i64) {
     }
 }
 
-sql-parser.parse-expression = (minimum i64) {
+sql-parser.parse-expression = (minimum i64) (self) {
     .depth = add-wrap(.depth, 1)
     .depth > 128 -> .fail('expression nesting exceeds 128')
     .depth > 128 -> return
@@ -315,7 +315,7 @@ sql-parser.parse-expression = (minimum i64) {
     .last-node = left
 }
 
-sql-parser.parse-special-operator = (left i64, operator-text str) {
+sql-parser.parse-special-operator = (left i64, operator-text str) (self) {
     .last-node = left
     offset = .peek(0).offset
     .advance()
@@ -407,7 +407,7 @@ sql-parser.parse-special-operator = (left i64, operator-text str) {
     }
 }
 
-sql-parser.parse-unary = () {
+sql-parser.parse-unary = () (self) {
     .last-node = -1
     current = .peek(0)
     upper = current.text.to-upper()
@@ -440,7 +440,7 @@ sql-parser.parse-unary = () {
     }
 }
 
-sql-parser.parse-primary = () {
+sql-parser.parse-primary = () (self) {
     .last-node = -1
     current = .peek(0)
     upper = current.text.to-upper()
@@ -548,7 +548,7 @@ sql-parser.parse-primary = () {
     }
 }
 
-sql-parser.parse-function = (name str, offset i64) {
+sql-parser.parse-function = (name str, offset i64) (self) {
     .expect-punct('(')
     args []i64 = []
     {
@@ -565,7 +565,7 @@ sql-parser.parse-function = (name str, offset i64) {
     .add-node(sql-function, name, -1, -1, -1, 0, args, [], offset)
 }
 
-sql-parser.parse-cast = () {
+sql-parser.parse-cast = () (self) {
     offset = .peek(0).offset
     .advance()
     .expect-punct('(')
@@ -577,7 +577,7 @@ sql-parser.parse-cast = () {
     .add-node(sql-cast, type-name, expression, -1, -1, 0, [], [], offset)
 }
 
-sql-parser.parse-case = () {
+sql-parser.parse-case = () (self) {
     offset = .peek(0).offset
     .advance()
     base = -1
@@ -606,7 +606,7 @@ sql-parser.parse-case = () {
     .add-node(sql-case, '', base, otherwise, -1, 0, whens, [], offset)
 }
 
-sql-parser.parse-type-name = () (type-name str) {
+sql-parser.parse-type-name = () (self, type-name str) {
     type-name = ''
     .expect-identifier()
     .error-message != '' -> return
@@ -645,7 +645,7 @@ sql-parser.reserved-alias = () (reserved bool) {
     }
 }
 
-sql-parser.parse-projection = () {
+sql-parser.parse-projection = () (self) {
     .last-node = -1
     current = .peek(0)
     {
@@ -679,7 +679,7 @@ sql-parser.parse-projection = () {
     }
 }
 
-sql-parser.parse-select = () {
+sql-parser.parse-select = () (self) {
     .last-node = -1
     offset = .peek(0).offset
     with-clause = -1
@@ -742,7 +742,7 @@ sql-parser.parse-select = () {
     }
 }
 
-sql-parser.parse-with-clause = () {
+sql-parser.parse-with-clause = () (self) {
     recursive = 0
     .accept-word('RECURSIVE') -> recursive = 1
     ctes []i64 = []
@@ -781,7 +781,7 @@ sql-parser.parse-with-clause = () {
     .add-list(ctes)
 }
 
-sql-parser.parse-expression-list = () {
+sql-parser.parse-expression-list = () (self) {
     items []i64 = []
     !! {
         .parse-expression(0)
@@ -791,7 +791,7 @@ sql-parser.parse-expression-list = () {
     .add-list(items)
 }
 
-sql-parser.parse-from-list = () {
+sql-parser.parse-from-list = () (self) {
     items []i64 = []
     !! {
         .parse-from-item()
@@ -801,7 +801,7 @@ sql-parser.parse-from-list = () {
     .add-list(items)
 }
 
-sql-parser.parse-from-item = () {
+sql-parser.parse-from-item = () (self) {
     offset = .peek(0).offset
     .parse-name()
     name = .last-name
@@ -895,7 +895,7 @@ sql-parser.parse-from-item = () {
     .last-node = left
 }
 
-sql-parser.parse-order-limit-returning = () {
+sql-parser.parse-order-limit-returning = () (self) {
     .last-order = -1
     .last-limit = -1
     .last-offset = -1
@@ -951,7 +951,7 @@ sql-parser.parse-order-limit-returning = () {
     }
 }
 
-sql-parser.parse-values = () {
+sql-parser.parse-values = () (self) {
     .expect-word('VALUES')
     rows []i64 = []
     !! {
@@ -966,7 +966,7 @@ sql-parser.parse-values = () {
     .add-list(rows)
 }
 
-sql-parser.parse-create = () {
+sql-parser.parse-create = () (self) {
     .expect-word('CREATE')
     {
         .accept-word('TABLE') -> .parse-create-table()
@@ -986,7 +986,7 @@ sql-parser.parse-create = () {
     }
 }
 
-sql-parser.parse-create-table = () {
+sql-parser.parse-create-table = () (self) {
     offset = .peek(0).offset
     flags = 0
     .accept-word('IF') -> {
@@ -1017,7 +1017,7 @@ sql-parser.parse-create-table = () {
     .add-node(sql-create-table, name, columns, -1, -1, flags, [strict], [], offset)
 }
 
-sql-parser.parse-name-list = () {
+sql-parser.parse-name-list = () (self) {
     .expect-punct('(')
     names []i64 = []
     !! {
@@ -1031,7 +1031,7 @@ sql-parser.parse-name-list = () {
     .add-list(names)
 }
 
-sql-parser.parse-table-constraint = () {
+sql-parser.parse-table-constraint = () (self) {
     offset = .peek(0).offset
     upper = .peek(0).text.to-upper()
     .parse-name()
@@ -1086,7 +1086,7 @@ sql-parser.parse-table-constraint = () {
     .add-node(sql-table-constraint, name, left, right, -1, 0, kids, [], offset)
 }
 
-sql-parser.parse-column-def = () {
+sql-parser.parse-column-def = () (self) {
     offset = .peek(0).offset
     upper = .peek(0).text.to-upper()
     upper == 'CONSTRAINT' || upper == 'PRIMARY' || upper == 'UNIQUE' || upper == 'CHECK' || upper == 'FOREIGN' -> {
@@ -1142,7 +1142,7 @@ sql-parser.parse-column-def = () {
     .last-node = column-id
 }
 
-sql-parser.parse-create-index = (unique bool) {
+sql-parser.parse-create-index = (unique bool) (self) {
     offset = .peek(0).offset
     flags = 0
     unique -> flags = 1
@@ -1165,7 +1165,7 @@ sql-parser.parse-create-index = (unique bool) {
     .add-node(sql-create-index, name, columns, table-id, -1, flags, [], [], offset)
 }
 
-sql-parser.parse-create-view = () {
+sql-parser.parse-create-view = () (self) {
     offset = .peek(0).offset
     .accept-word('IF') -> {
         .expect-word('NOT')
@@ -1179,11 +1179,11 @@ sql-parser.parse-create-view = () {
     .add-node(sql-create-view, name, query, -1, -1, 0, [], [], offset)
 }
 
-sql-parser.parse-create-trigger = () {
+sql-parser.parse-create-trigger = () (self) {
     .fail('trigger parsing is not implemented yet')
 }
 
-sql-parser.parse-drop = () {
+sql-parser.parse-drop = () (self) {
     .expect-word('DROP')
     {
         .accept-word('TABLE') -> .parse-drop-object(sql-drop-table)
@@ -1198,7 +1198,7 @@ sql-parser.parse-drop = () {
     }
 }
 
-sql-parser.parse-drop-object = (kind sql-node-kind) {
+sql-parser.parse-drop-object = (kind sql-node-kind) (self) {
     offset = .peek(0).offset
     .accept-word('IF') -> {
         .expect-word('EXISTS')
@@ -1208,11 +1208,11 @@ sql-parser.parse-drop-object = (kind sql-node-kind) {
     .add-node(kind, name, -1, -1, -1, 0, [], [], offset)
 }
 
-sql-parser.parse-alter = () {
+sql-parser.parse-alter = () (self) {
     .fail('ALTER TABLE parsing is not implemented yet')
 }
 
-sql-parser.parse-insert = () {
+sql-parser.parse-insert = () (self) {
     offset = .peek(0).offset
     flags = 0
     {
@@ -1278,7 +1278,7 @@ sql-parser.parse-insert = () {
     .add-node(sql-insert, table-name, column-list, values, selected, flags, [.last-returning], [], offset)
 }
 
-sql-parser.parse-update = () {
+sql-parser.parse-update = () (self) {
     offset = .peek(0).offset
     .expect-word('UPDATE')
     flags = 0
@@ -1324,7 +1324,7 @@ sql-parser.parse-update = () {
     .add-node(sql-update, table-name, assignment-list, where-clause, -1, flags, [.last-returning], [], offset)
 }
 
-sql-parser.parse-delete = () {
+sql-parser.parse-delete = () (self) {
     offset = .peek(0).offset
     .expect-word('DELETE')
     .expect-word('FROM')
@@ -1339,7 +1339,7 @@ sql-parser.parse-delete = () {
     .add-node(sql-delete, table-name, -1, where-clause, -1, 0, [.last-returning], [], offset)
 }
 
-sql-parser.parse-transaction = (kind sql-node-kind) {
+sql-parser.parse-transaction = (kind sql-node-kind) (self) {
     offset = .peek(0).offset
     .advance()
     mode = ''
@@ -1349,7 +1349,7 @@ sql-parser.parse-transaction = (kind sql-node-kind) {
     .add-node(kind, mode, -1, -1, -1, 0, [], [], offset)
 }
 
-sql-parser.parse-rollback = () {
+sql-parser.parse-rollback = () (self) {
     offset = .peek(0).offset
     .advance()
     .accept-word('TRANSACTION') -> {
@@ -1364,7 +1364,7 @@ sql-parser.parse-rollback = () {
     .add-node(sql-rollback, savepoint, -1, -1, -1, 0, [], [], offset)
 }
 
-sql-parser.parse-savepoint = (kind sql-node-kind) {
+sql-parser.parse-savepoint = (kind sql-node-kind) (self) {
     offset = .peek(0).offset
     .advance()
     .parse-name()
@@ -1372,7 +1372,7 @@ sql-parser.parse-savepoint = (kind sql-node-kind) {
     .add-node(kind, name, -1, -1, -1, 0, [], [], offset)
 }
 
-sql-parser.parse-pragma = () {
+sql-parser.parse-pragma = () (self) {
     offset = .peek(0).offset
     .advance()
     .parse-name()

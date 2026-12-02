@@ -206,7 +206,7 @@ btree-make-interior-cell = (child i64, rowid i64) (out btree-cell) {
     }
 }
 
-db-pager.encode-table-cell = (row db-row) (out btree-cell-result) {
+db-pager.encode-table-cell = (row db-row) (self, out btree-cell-result) {
     record []sql-value = []
     i <- [0..row.values.len()): {
         stored = row.values[i]: {
@@ -315,7 +315,7 @@ db-pager.encode-table-cell = (row db-row) (out btree-cell-result) {
     }
 }
 
-db-pager.write-btree-node = (node btree-node, header-offset i64) {
+db-pager.write-btree-node = (node btree-node, header-offset i64) (self) {
     page []byte = with-len(self.page-size)
     header-size = 8
     node.leaf == false -> header-size = 12
@@ -442,7 +442,7 @@ sort-table-rows = (rows []db-row) (out []db-row) {
     }
 }
 
-db-pager.pack-table-leaves = (cells []btree-cell, first-page i64, header-offset i64) (out []btree-node) {
+db-pager.pack-table-leaves = (cells []btree-cell, first-page i64, header-offset i64) (self, out []btree-node) {
     current = new-btree-node(true)
     used = 0
     i <- [0..cells.len()): {
@@ -485,7 +485,7 @@ db-pager.pack-table-leaves = (cells []btree-cell, first-page i64, header-offset 
     }
 }
 
-db-pager.pack-interior-nodes = (children []btree-node) (out []btree-node) {
+db-pager.pack-interior-nodes = (children []btree-node) (self, out []btree-node) {
     cells []btree-cell = []
     i <- [0..children.len() - 1): {
         child = children[i]: {
@@ -557,14 +557,14 @@ db-pager.pack-interior-nodes = (children []btree-node) (out []btree-node) {
 
 ; Build interior levels until one root remains. A fixed pass count silently
 ; truncates large tables once their fanout exceeds the hard-coded depth.
-db-pager.pack-table-tree = (nodes []btree-node) (out []btree-node) {
+db-pager.pack-table-tree = (nodes []btree-node) (self, out []btree-node) {
     out = nodes
     (out.len() > 1) {
         out = self.pack-interior-nodes(out)
     }
 }
 
-db-pager.write-table = (rows []db-row, first-page i64, header-offset i64) (out btree-write-result) {
+db-pager.write-table = (rows []db-row, first-page i64, header-offset i64) (self, out btree-write-result) {
     self.open == false || self.writable == false -> {
         out = io-error
         return
@@ -649,7 +649,7 @@ db-pager.write-table = (rows []db-row, first-page i64, header-offset i64) (out b
     out = valid(root)
 }
 
-db-pager.read-overflow-payload = (local []byte, payload-size i64, first-page i64) (out btree-payload-result) {
+db-pager.read-overflow-payload = (local []byte, payload-size i64, first-page i64) (self, out btree-payload-result) {
     accumulated []byte = copy-page-bytes(local)
     remainder-option = payload-size - local.len()
     remaining i64 = remainder-option: {
@@ -715,7 +715,7 @@ db-pager.read-overflow-payload = (local []byte, payload-size i64, first-page i64
     out = valid(accumulated)
 }
 
-db-pager.read-table-into = (number i64, header-offset i64) (out btree-read-result) {
+db-pager.read-table-into = (number i64, header-offset i64) (self, out btree-read-result) {
     number < 1 || number > self.page-count -> {
         out = invalid-page
         return
@@ -920,7 +920,7 @@ db-pager.read-table-into = (number i64, header-offset i64) (out btree-read-resul
     }
 }
 
-db-pager.read-table = (root i64) (out btree-read-result) {
+db-pager.read-table = (root i64) (self, out btree-read-result) {
     header-offset = 0
     root == 1 -> header-offset = 100
     out = self.read-table-into(root, header-offset)

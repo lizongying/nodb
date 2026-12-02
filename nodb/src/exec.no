@@ -8,19 +8,19 @@
 # nodb/src/select
 # nodb/src/error codes
 
-memory-db.fail = (message str, offset i64) {
+memory-db.fail = (message str, offset i64) (self) {
     .result.is-ok() == false -> return
     .result = make-result(codes.lookup-code('ERROR'), message)
     .result.sql-offset = offset
 }
 
-memory-db.constraint-fail = (message str, code-name str, offset i64) {
+memory-db.constraint-fail = (message str, code-name str, offset i64) (self) {
     .result.is-ok() == false -> return
     .result = make-result(codes.lookup-code(code-name), message)
     .result.sql-offset = offset
 }
 
-memory-db.execute = (program sql-program, parameters []sql-value) (out db-execution) {
+memory-db.execute = (program sql-program, parameters []sql-value) (self, out db-execution) {
     .program = program
     .parameters = parameters
     .result = ok-result()
@@ -47,7 +47,7 @@ memory-db.execute = (program sql-program, parameters []sql-value) (out db-execut
     }
 }
 
-memory-db.execute-statement = (id i64) {
+memory-db.execute-statement = (id i64) (self) {
     node = .program.node(id)
     analyzer = new-sql-analyzer(.program, .catalog)
     analyzer.reset-scope()
@@ -77,7 +77,7 @@ memory-db.execute-statement = (id i64) {
     }
 }
 
-memory-db.execute-create-table = (node sql-node) {
+memory-db.execute-create-table = (node sql-node) (self) {
     .catalog.find-table(node.text) >= 0 -> {
         node.flags & 1 == 1 -> return
         .fail('table already exists: ' - node.text, node.offset)
@@ -174,7 +174,7 @@ memory-db.execute-create-table = (node sql-node) {
     .catalog.tables.push(table)
 }
 
-memory-db.execute-drop-table = (node sql-node) {
+memory-db.execute-drop-table = (node sql-node) (self) {
     table-index = .catalog.find-table(node.text)
     table-index < 0 -> {
         .fail('no such table: ' - node.text, node.offset)
@@ -195,7 +195,7 @@ memory-db.integer-primary-key = (table db-table) (index i64) {
     }
 }
 
-memory-db.validate-row = (table db-table, row db-row, skip-index i64) (valid bool) {
+memory-db.validate-row = (table db-table, row db-row, skip-index i64) (self, valid bool) {
     valid = true
     primary-key = .integer-primary-key(table)
     i <- [0..table.columns.len()): {
@@ -244,7 +244,7 @@ memory-db.validate-row = (table db-table, row db-row, skip-index i64) (valid boo
     }
 }
 
-memory-db.insert-row = (table-index i64, node sql-node, supplied []sql-value, defaults bool, returning-id i64) {
+memory-db.insert-row = (table-index i64, node sql-node, supplied []sql-value, defaults bool, returning-id i64) (self) {
     table = .catalog.table(table-index)
     targets []i64 = []
     {
@@ -372,7 +372,7 @@ memory-db.insert-row = (table-index i64, node sql-node, supplied []sql-value, de
     .append-returning(table, returning-id, row)
 }
 
-memory-db.restore-output-state = (rows []db-row, names []str, changes i64, total-changes i64, last-insert-rowid i64) {
+memory-db.restore-output-state = (rows []db-row, names []str, changes i64, total-changes i64, last-insert-rowid i64) (self) {
     .rows = rows
     .names = names
     .changes = changes
@@ -380,12 +380,12 @@ memory-db.restore-output-state = (rows []db-row, names []str, changes i64, total
     .last-insert-rowid = last-insert-rowid
 }
 
-memory-db.restore-insert-state = (table-index i64, table db-table, rows []db-row, names []str, changes i64, total-changes i64, last-insert-rowid i64) {
+memory-db.restore-insert-state = (table-index i64, table db-table, rows []db-row, names []str, changes i64, total-changes i64, last-insert-rowid i64) (self) {
     .catalog.replace-table(table-index, table)
     .restore-output-state(rows, names, changes, total-changes, last-insert-rowid)
 }
 
-memory-db.execute-insert = (node sql-node) {
+memory-db.execute-insert = (node sql-node) (self) {
     table-index = .catalog.find-table(node.text)
     table-index < 0 -> {
         .fail('no such table: ' - node.text, node.offset)
@@ -482,7 +482,7 @@ memory-db.execute-insert = (node sql-node) {
     }
 }
 
-memory-db.execute-update = (node sql-node) {
+memory-db.execute-update = (node sql-node) (self) {
     table-index = .catalog.find-table(node.text)
     table-index < 0 -> {
         .fail('no such table: ' - node.text, node.offset)
@@ -606,7 +606,7 @@ memory-db.execute-update = (node sql-node) {
     }
 }
 
-memory-db.execute-delete = (node sql-node) {
+memory-db.execute-delete = (node sql-node) (self) {
     table-index = .catalog.find-table(node.text)
     table-index < 0 -> {
         .fail('no such table: ' - node.text, node.offset)

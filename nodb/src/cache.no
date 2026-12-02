@@ -90,6 +90,6 @@ db-page-cache.remove = (index i64) {
     self.pages.remove(index)
 }
 
-db-page-cache.clear = () {
+db-page-cache.clear = () (self) {
     self.pages = []
 }

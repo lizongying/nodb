@@ -3,7 +3,7 @@
 # The engine is a Nolang package; the compiler is an external tool. CI and
 # local builds both pin the same compiler release so the gate is reproducible.
 
-NO_VERSION := v0.4.48
+NO_VERSION := v0.4.49
 NO_RELEASE := https://github.com/lizongying/nolang/releases/download/$(NO_VERSION)
 NO_BIN     := $(abspath bin/no)
 SQLITE     := /usr/bin/sqlite3

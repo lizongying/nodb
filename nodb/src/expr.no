@@ -36,7 +36,7 @@ new-exec-context = (program sql-program, catalog db-catalog) (out exec-context) 
     }
 }
 
-exec-context.fail = (message str) {
+exec-context.fail = (message str) (self) {
     .error-message == '' -> .error-message = message
 }
 
@@ -70,7 +70,7 @@ exec-context.set-row = (source-index i64, row db-row) {
     }
 }
 
-exec-context.column = (name str) (out sql-value) {
+exec-context.column = (name str) (self, out sql-value) {
     out = sql-null
     parts = name.split('.')
     qualifier = ''
@@ -144,7 +144,7 @@ exec-context.column = (name str) (out sql-value) {
     matches > 1 -> .fail('ambiguous column name: ' - name)
 }
 
-exec-context.eval-unary = (node sql-node) (out sql-value) {
+exec-context.eval-unary = (node sql-node) (self, out sql-value) {
     value = .evaluate(node.a)
     .error-message != '' -> return
     {
@@ -182,7 +182,7 @@ exec-context.eval-unary = (node sql-node) (out sql-value) {
     }
 }
 
-exec-context.eval-is = (node sql-node) (out sql-value) {
+exec-context.eval-is = (node sql-node) (self, out sql-value) {
     left = .evaluate(node.a)
     .error-message != '' -> return
     right = sql-null
@@ -206,7 +206,7 @@ exec-context.eval-is = (node sql-node) (out sql-value) {
     node.flags & 1 == 1 -> out = sql-not(out)
 }
 
-exec-context.eval-between = (node sql-node) (out sql-value) {
+exec-context.eval-between = (node sql-node) (self, out sql-value) {
     value = .evaluate(node.a)
     low = .evaluate(node.b)
     high = .evaluate(node.c)
@@ -217,7 +217,7 @@ exec-context.eval-between = (node sql-node) (out sql-value) {
     node.flags & 1 == 1 -> out = sql-not(out)
 }
 
-exec-context.eval-in = (node sql-node) (out sql-value) {
+exec-context.eval-in = (node sql-node) (self, out sql-value) {
     value = .evaluate(node.a)
     .error-message != '' -> return
     right = .program.node(node.b)
@@ -260,7 +260,7 @@ exec-context.eval-in = (node sql-node) (out sql-value) {
     node.flags & 1 == 1 -> out = sql-not(out)
 }
 
-exec-context.eval-binary = (node sql-node) (out sql-value) {
+exec-context.eval-binary = (node sql-node) (self, out sql-value) {
     left = .evaluate(node.a)
     .error-message != '' -> return
     {
@@ -439,7 +439,7 @@ exec-context.eval-binary = (node sql-node) (out sql-value) {
     }
 }
 
-exec-context.eval-case = (node sql-node) (out sql-value) {
+exec-context.eval-case = (node sql-node) (self, out sql-value) {
     out = sql-null
     base = sql-null
     node.a >= 0 -> base = .evaluate(node.a)
@@ -473,7 +473,7 @@ exec-context.eval-case = (node sql-node) (out sql-value) {
     node.b >= 0 -> out = .evaluate(node.b)
 }
 
-exec-context.eval-cast = (node sql-node) (out sql-value) {
+exec-context.eval-cast = (node sql-node) (self, out sql-value) {
     value = .evaluate(node.a)
     .error-message != '' -> return
     type-name = node.text.to-upper()
@@ -512,7 +512,7 @@ exec-context.eval-cast = (node sql-node) (out sql-value) {
     }
 }
 
-exec-context.eval-like = (node sql-node) (out sql-value) {
+exec-context.eval-like = (node sql-node) (self, out sql-value) {
     left = .evaluate(node.a)
     right = .evaluate(node.b)
     .error-message != '' -> return
@@ -529,7 +529,7 @@ exec-context.eval-like = (node sql-node) (out sql-value) {
     node.flags & 1 == 1 -> out = sql-not(out)
 }
 
-exec-context.eval-scalar = (node sql-node) (out sql-value) {
+exec-context.eval-scalar = (node sql-node) (self, out sql-value) {
     name = node.text.to-upper()
     out = sql-null
     {
@@ -668,7 +668,7 @@ exec-context.eval-scalar = (node sql-node) (out sql-value) {
     }
 }
 
-exec-context.eval-aggregate = (node sql-node) (out sql-value) {
+exec-context.eval-aggregate = (node sql-node) (self, out sql-value) {
     name = node.text.to-upper()
     out = sql-null
     {
@@ -865,7 +865,7 @@ exec-context.eval-aggregate = (node sql-node) (out sql-value) {
     }
 }
 
-exec-context.eval-function = (node sql-node) (out sql-value) {
+exec-context.eval-function = (node sql-node) (self, out sql-value) {
     name = node.text.to-upper()
     {
         name == 'COUNT' || name == 'SUM' || name == 'AVG' || name == 'TOTAL' || name == 'GROUP_CONCAT' -> {
@@ -886,7 +886,7 @@ exec-context.eval-function = (node sql-node) (out sql-value) {
     }
 }
 
-exec-context.evaluate = (id i64) (out sql-value) {
+exec-context.evaluate = (id i64) (self, out sql-value) {
     out = sql-null
     id < 0 -> return
     .depth >= 128 -> {
@@ -899,7 +899,7 @@ exec-context.evaluate = (id i64) (out sql-value) {
     .depth = add-depth(.depth, -1)
 }
 
-exec-context.evaluate-node = (id i64) (out sql-value) {
+exec-context.evaluate-node = (id i64) (self, out sql-value) {
     out = sql-null
     node = .program.node(id)
     {

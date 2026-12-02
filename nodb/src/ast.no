@@ -98,7 +98,7 @@ sql-program.has-error = () (yes bool) {
     yes = .error-message != ''
 }
 
-sql-program.fail = (message str, offset i64) {
+sql-program.fail = (message str, offset i64) (self) {
     .error-message != '' -> return
     .error-message = message
     .error-offset = offset

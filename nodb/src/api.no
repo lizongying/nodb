@@ -51,7 +51,7 @@ db-handle.is-open = () (out bool) {
 
 ; Close frees the handle from further use. Result sets already returned stay
 ; valid because they are independent snapshots.
-db-handle.close = () {
+db-handle.close = () (self) {
     .opened = false
 }
 
@@ -105,7 +105,7 @@ db-handle.run-program = (program sql-program) (out db-execution) {
 }
 
 ; Bind parameters to a handle before run-program.
-db-handle.bind = (parameters []sql-value) {
+db-handle.bind = (parameters []sql-value) (self) {
     .db.parameters = parameters
 }
 

@@ -231,7 +231,7 @@ db-table.replace-row = (index i64, row db-row) {
     }
 }
 
-db-table.append-row = (row db-row) {
+db-table.append-row = (row db-row) (self) {
     .rows.push(row)
     rowid = row.rowid
     rowid >= .next-rowid -> {
