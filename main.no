@@ -27,7 +27,7 @@
 # nodb/src/value
 # nodb/src/error codes
 
-CLI-VERSION = 'v0.1.5+cli'
+CLI-VERSION = 'v0.1.6+cli'
 
 ; The handle owns mutable engine state and must never be copied. Pass this
 ; original value to every call.

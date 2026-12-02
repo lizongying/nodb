@@ -68,6 +68,7 @@ jobs:
         with:
           version: "v0.4.49"
           entry: main.no
+          pack: "true"
           pack-entry: nodb
           name: nodb
           targets: "linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64"

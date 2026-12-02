@@ -2,6 +2,10 @@
 
 All notable changes to the nodb project are recorded here.
 
+## v0.1.6
+
+- fix(ci): enable `no pack` in the release workflow so `nodb-ast.zip` is published
+
 ## v0.1.5
 
 - build(toolchain): bump pinned compiler to v0.4.49 (explicit `self` for receiver mutation)
