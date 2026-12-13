@@ -2,6 +2,11 @@
 
 All notable changes to the nodb project are recorded here.
 
+## v0.1.9
+
+- refactor(cli): move the CLI entry from root `main.no` into the package as `nodb/main.no`; update gate, release workflow, and docs paths
+- build(toolchain): bump pinned compiler to v0.4.62 (Makefile, CI, package metadata, docs)
+
 ## v0.1.8
 
 - fix(cli): rename top-level `Failed` to `FAILED` for the v0.4.60 global-naming rule (release build was failing)

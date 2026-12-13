@@ -9,7 +9,7 @@
 ; engine (nodb struct vec fields are outside the compiler's owned-%vec leaf
 ; allowlist). Short one-shot invocations are fine; a long REPL grows memory.
 ;
-; Build: no build -o dist/nodb main.no
+; Build: no build -o dist/nodb nodb/main.no
 ; Run:   nodb 'SELECT 1'
 ;        nodb -f script.sql
 ;        nodb                       (REPL on stdin)

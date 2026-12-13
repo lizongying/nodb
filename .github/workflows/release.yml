@@ -3,7 +3,7 @@ name: Release
 # Tag-driven release for the pure-Nolang nodb engine.
 #
 # Two kinds of assets are published:
-#   - nodb-<os>-<arch>[.exe]: the CLI built from the root `main.no`;
+#   - nodb-<os>-<arch>[.exe]: the CLI built from `nodb/main.no`;
 #   - nodb-ast.zip: the platform-independent precompiled AST package consumed by
 #     `no add nodb:<tag>@github.com/lizongying/nodb`.
 #
@@ -29,7 +29,7 @@ jobs:
       - name: Install pinned no compiler (bundled LLVM)
         run: |
           set -euo pipefail
-          version="v0.4.60"
+          version="v0.4.62"
           asset="no-llvm-linux-amd64-${version}"
           base="https://github.com/lizongying/nolang/releases/download/${version}"
           mkdir -p bin
@@ -62,12 +62,12 @@ jobs:
       - uses: actions/checkout@v7
 
       # One self-contained action downloads the pinned compiler, packs the
-      # library, and cross-compiles main.no for all six native targets.
+      # library, and cross-compiles nodb/main.no for all six native targets.
       - name: Build CLI binaries and AST package
         uses: lizongying/nolang/.github/actions/build-nolang@main
         with:
-          version: "v0.4.60"
-          entry: main.no
+          version: "v0.4.62"
+          entry: nodb/main.no
           pack: "true"
           pack-entry: nodb
           name: nodb

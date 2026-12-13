@@ -16,6 +16,7 @@ not-yet-implemented surface and the canonical oracle.
 workspace.noml              # registers the `nodb` package alias
 Makefile                    # top-level gate + compiler bootstrap
 nodb/
+  main.no                   # CLI entry point (one-shot / REPL / -f)
   lib.no                    # public (internal-module) API surface
   package.noml
   COMPATIBILITY.md          # compatibility manifest + oracle + gates
@@ -30,11 +31,11 @@ version.
 
 ## Requirements
 
-- A Nolang compiler `v0.4.60` (pinned). Either:
+- A Nolang compiler `v0.4.62` (pinned). Either:
   - run `make bootstrap-no` to download the `no-llvm` build (with bundled LLVM)
     into `bin/`; or
-  - pass `NO=/path/to/no` pointing at a `v0.4.60` compiler; or
-  - put a `v0.4.60` `no` on `PATH`.
+  - pass `NO=/path/to/no` pointing at a `v0.4.62` compiler; or
+  - put a `v0.4.62` `no` on `PATH`.
 - SQLite `3.54.0` as the canonical oracle for fixture generation
   (`/usr/bin/sqlite3` by default; override with `SQLITE=<path>`).
 
@@ -88,12 +89,12 @@ plan in `.agents/plans/nosql-completion.md`. Do not report them as supported.
 ## Releases
 
 Pushing a `v*` tag runs `.github/workflows/release.yml`: the full gate above
-must pass, then the release job cross-compiles the root `main.no` CLI for six
+must pass, then the release job cross-compiles the `nodb/main.no` CLI for six
 platforms and packs the library. Each GitHub Release carries:
 
 - `nodb-linux-amd64`, `nodb-linux-arm64`, `nodb-darwin-amd64`,
   `nodb-darwin-arm64`, `nodb-windows-amd64.exe`, `nodb-windows-arm64.exe`
-  — the CLI binaries (built with the pinned `v0.4.60` compiler);
+  — the CLI binaries (built with the pinned `v0.4.62` compiler);
 - `nodb-ast.zip` — the platform-independent precompiled AST package;
 - `checksums-sha256.txt` — SHA-256 for every asset above.
 
@@ -113,7 +114,7 @@ trying SQL and diffing against `sqlite3`, not a drop-in replacement.
 Known issue: with the pinned compiler, the engine leaks heap on every
 `DB.query` because struct fields holding vectors are outside the compiler's
 owned-`%vec` leaf allowlist. Measured 6.74 MB per 5000 `SELECT 1` calls via
-LeakSanitizer on v0.4.48; v0.4.60 does not change this ownership behaviour.
+LeakSanitizer on v0.4.48; the pinned v0.4.62 compiler does not change this ownership behaviour.
 A long-running REPL or large batch will grow memory; a tracked follow-up is to
 extend the compiler's clone/drop ownership rollout to nodb's structs and re-pin
 the compiler.

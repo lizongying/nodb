@@ -1,7 +1,7 @@
 ROOT    := $(abspath ..)
 NO      ?= $(ROOT)/bin/no
 SQLITE  ?= /usr/bin/sqlite3
-# The v0.4.60 AST disk cache can serve stale modules after source edits;
+# The v0.4.62 AST disk cache can serve stale modules after source edits;
 # keep the whole gate deterministic instead of only the test step.
 export NOLANG_AST_CACHE_OFF := 1
 
@@ -10,7 +10,7 @@ export NOLANG_AST_CACHE_OFF := 1
 test-nosql:
 	mkdir -p $(ROOT)/tmp
 	cd $(ROOT) && $(NO) build --check nodb/lib.no
-	cd $(ROOT) && $(NO) build --check main.no
+	cd $(ROOT) && $(NO) build --check nodb/main.no
 	cd $(ROOT) && $(NO) vet nodb
 	cd $(ROOT) && $(NO) test -timeout 120 nodb/tests
 	$(MAKE) fixture-check SQLITE="$(SQLITE)"
