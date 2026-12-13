@@ -2,6 +2,11 @@
 
 All notable changes to the nodb project are recorded here.
 
+## v0.1.10
+
+- build(toolchain): bump pinned compiler to v0.4.63, which fixes the two largest `DB.query` heap leaks (mixed clone/move drop suppression and missing owned-`%vec` leaf coverage on `sql-node`/`token`); Makefile, CI, package metadata, docs
+- docs: re-measured LeakSanitizer figure — 5000 `SELECT 1` calls now leak 685,000 bytes / 25,000 allocations, down from 3,495,000 / 50,000 on v0.4.62 (80% reduction)
+
 ## v0.1.9
 
 - refactor(cli): move the CLI entry from root `main.no` into the package as `nodb/main.no`; update gate, release workflow, and docs paths

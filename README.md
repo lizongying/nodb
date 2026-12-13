@@ -31,11 +31,11 @@ version.
 
 ## Requirements
 
-- A Nolang compiler `v0.4.62` (pinned). Either:
+- A Nolang compiler `v0.4.63` (pinned). Either:
   - run `make bootstrap-no` to download the `no-llvm` build (with bundled LLVM)
     into `bin/`; or
-  - pass `NO=/path/to/no` pointing at a `v0.4.62` compiler; or
-  - put a `v0.4.62` `no` on `PATH`.
+  - pass `NO=/path/to/no` pointing at a `v0.4.63` compiler; or
+  - put a `v0.4.63` `no` on `PATH`.
 - SQLite `3.54.0` as the canonical oracle for fixture generation
   (`/usr/bin/sqlite3` by default; override with `SQLITE=<path>`).
 
@@ -94,7 +94,7 @@ platforms and packs the library. Each GitHub Release carries:
 
 - `nodb-linux-amd64`, `nodb-linux-arm64`, `nodb-darwin-amd64`,
   `nodb-darwin-arm64`, `nodb-windows-amd64.exe`, `nodb-windows-arm64.exe`
-  — the CLI binaries (built with the pinned `v0.4.62` compiler);
+  — the CLI binaries (built with the pinned `v0.4.63` compiler);
 - `nodb-ast.zip` — the platform-independent precompiled AST package;
 - `checksums-sha256.txt` — SHA-256 for every asset above.
 
@@ -111,13 +111,14 @@ The engine is **in-memory only**: `open-db` treats its path argument as a
 placeholder, so tables are discarded when the process exits. This CLI is for
 trying SQL and diffing against `sqlite3`, not a drop-in replacement.
 
-Known issue: with the pinned compiler, the engine leaks heap on every
-`DB.query` because struct fields holding vectors are outside the compiler's
-owned-`%vec` leaf allowlist. Measured 6.74 MB per 5000 `SELECT 1` calls via
-LeakSanitizer on v0.4.48; the pinned v0.4.62 compiler does not change this ownership behaviour.
-A long-running REPL or large batch will grow memory; a tracked follow-up is to
-extend the compiler's clone/drop ownership rollout to nodb's structs and re-pin
-the compiler.
+Known issue: the engine still leaks a small amount of heap on every
+`DB.query`. The pinned v0.4.63 compiler fixed the two largest causes (a
+mixed clone/move drop-suppression and missing owned-`%vec` leaf coverage on
+`sql-node`/`token`). Measured with LeakSanitizer (`NOLANG_LEAK_DETECT=1`),
+5000 `SELECT 1` calls leak **685,000 bytes in 25,000 allocations**, down from
+3,495,000 / 50,000 on v0.4.62 (an 80% reduction; the v0.4.48-era baseline was
+6.74 MB). A long-running REPL or large batch will still grow memory; the
+remaining leaks are four smaller allocation sites under investigation.
 
 ### As a Nolang library
 

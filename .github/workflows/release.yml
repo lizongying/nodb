@@ -29,7 +29,7 @@ jobs:
       - name: Install pinned no compiler (bundled LLVM)
         run: |
           set -euo pipefail
-          version="v0.4.62"
+          version="v0.4.63"
           asset="no-llvm-linux-amd64-${version}"
           base="https://github.com/lizongying/nolang/releases/download/${version}"
           mkdir -p bin
@@ -66,7 +66,7 @@ jobs:
       - name: Build CLI binaries and AST package
         uses: lizongying/nolang/.github/actions/build-nolang@main
         with:
-          version: "v0.4.62"
+          version: "v0.4.63"
           entry: nodb/main.no
           pack: "true"
           pack-entry: nodb

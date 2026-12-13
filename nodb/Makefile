@@ -1,7 +1,7 @@
 ROOT    := $(abspath ..)
 NO      ?= $(ROOT)/bin/no
 SQLITE  ?= /usr/bin/sqlite3
-# The v0.4.62 AST disk cache can serve stale modules after source edits;
+# The v0.4.63 AST disk cache can serve stale modules after source edits;
 # keep the whole gate deterministic instead of only the test step.
 export NOLANG_AST_CACHE_OFF := 1
 
