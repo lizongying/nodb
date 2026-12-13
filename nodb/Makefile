@@ -10,6 +10,7 @@ export NOLANG_AST_CACHE_OFF := 1
 test-nosql:
 	mkdir -p $(ROOT)/tmp
 	cd $(ROOT) && $(NO) build --check nodb/lib.no
+	cd $(ROOT) && $(NO) build --check main.no
 	cd $(ROOT) && $(NO) vet nodb
 	cd $(ROOT) && $(NO) test -timeout 120 nodb/tests
 	$(MAKE) fixture-check SQLITE="$(SQLITE)"

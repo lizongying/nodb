@@ -27,7 +27,7 @@
 # nodb/src/value
 # nodb/src/error codes
 
-CLI-VERSION = 'v0.1.6+cli'
+CLI-VERSION = 'v0.1.8+cli'
 
 ; The handle owns mutable engine state and must never be copied. Pass this
 ; original value to every call.
@@ -137,10 +137,10 @@ run-repl = () (failed bool) {
 }
 
 ; ── argument dispatch ────────────────────────────────────────────────────
-Failed = false
+FAILED = false
 
 count = args.count()
-count == 1 -> Failed = run-repl()
+count == 1 -> FAILED = run-repl()
 
 count == 2 -> {
     first str = ''
@@ -168,7 +168,7 @@ count == 2 -> {
         exit(2)
     }
 
-    Failed = run-sql(first)
+    FAILED = run-sql(first)
 }
 
 count == 3 -> {
@@ -188,16 +188,16 @@ count == 3 -> {
 
     source = fs.read-str(path)
     source: {
-        ok(content) -> Failed = run-sql(content)
+        ok(content) -> FAILED = run-sql(content)
 
         nil -> {
             eprint('Error: empty SQL file: ' - path)
-            Failed = true
+            FAILED = true
         }
 
         err -> {
             eprint('Error: cannot read ' - path - ': ' - it.msg())
-            Failed = true
+            FAILED = true
         }
     }
 }
@@ -208,4 +208,4 @@ count > 3 -> {
     exit(2)
 }
 
-Failed -> exit(1)
+FAILED -> exit(1)

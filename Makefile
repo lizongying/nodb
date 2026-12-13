@@ -30,7 +30,7 @@ check-no-version:
 		*) echo "expected no $(NO_VERSION), got: $$version (run 'make bootstrap-no')" >&2; exit 1 ;; \
 	esac
 
-# Full package gate: build --check, vet, all strict tests, canonical fixtures.
+# Full package gate: build --check (lib + CLI entry), vet, all strict tests, canonical fixtures.
 test-nosql: check-no-version
 	$(MAKE) -C nodb test-nosql NO=$(NO) SQLITE=$(abspath $(SQLITE))
 
@@ -80,7 +80,7 @@ help:
 	@echo "nodb Makefile"
 	@echo ""
 	@echo "Targets:"
-	@echo "  test-nosql     build --check, vet, strict tests, canonical fixtures"
+	@echo "  test-nosql     build --check (lib+CLI), vet, strict tests, canonical fixtures"
 	@echo "  bootstrap-no   download pinned no $(NO_VERSION) compiler into bin/"
 	@echo "  fixture-check  verify stage1/stage3 fixtures against SQLite $(SQLITE)"
 	@echo "  sync-agents    sync .agents/skills & .agents/rules from $(NO_LANG_REPO)"
