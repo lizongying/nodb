@@ -31,7 +31,7 @@ CLI-VERSION = 'v0.1.6+cli'
 
 ; The handle owns mutable engine state and must never be copied. Pass this
 ; original value to every call.
-DB = open-memory()
+DB = api.open-memory()
 
 print-usage = () {
     print('nodb ' - CLI-VERSION - ' - pure Nolang SQLite-compatible engine (in-memory)')

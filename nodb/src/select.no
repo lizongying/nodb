@@ -2,6 +2,8 @@
 ; DISTINCT, stable ordering, and LIMIT/OFFSET. Joins and CTEs remain explicit errors
 ; until their planner/executor semantics are implemented.
 
+# nodb/src/value
+# nodb/src/schema
 # nodb/src/db
 # nodb/src/expr
 # nodb/src/ops
@@ -19,8 +21,8 @@ exec-sort-row {
     keys []sql-value
 }
 
-memory-db.project-row = (context exec-context, list-id i64) (self, out db-row) {
-    out = empty-db-row()
+memory-db.project-row = (context expr.exec-context, list-id i64) (self, out db-row) {
+    out = schema.empty-db-row()
     work = context
     list = .program.node(list-id)
     i <- [0..list.kids.len()): {
@@ -43,8 +45,8 @@ memory-db.project-row = (context exec-context, list-id i64) (self, out db-row) {
                     }
 
                     expression.text != '' -> {
-                        same-name(expression.text, source.alias) == false -> {
-                            same-name(expression.text, base-name(source.table-name)) == false -> continue
+                        schema.same-name(expression.text, source.alias) == false -> {
+                            schema.same-name(expression.text, schema.base-name(source.table-name)) == false -> continue
                         }
                     }
 
@@ -63,7 +65,7 @@ memory-db.project-row = (context exec-context, list-id i64) (self, out db-row) {
             -> {
                 value = work.evaluate(projection.a)
                 work.error-message != '' -> {
-                    .result = make-result(codes.lookup-code('ERROR'), work.error-message)
+                    .result = codes.make-result(codes.lookup-code('ERROR'), work.error-message)
                     .result.sql-offset = expression.offset
                     return
                 }
@@ -115,8 +117,8 @@ memory-db.returning-names = (table db-table, list-id i64) (names []str) {
 memory-db.append-returning = (table db-table, list-id i64, row db-row) (self) {
     list-id < 0 -> return
     .names.len() == 0 -> .names = .returning-names(table, list-id)
-    context = new-exec-context(.program, .catalog)
-    alias = base-name(table.name)
+    context = expr.new-exec-context(.program, .catalog)
+    alias = schema.base-name(table.name)
     context.add-source(table, alias, row)
     context.parameters = .parameters
     projected = .project-row(context, list-id)
@@ -169,7 +171,7 @@ memory-db.compare-sort-keys = (left []sql-value, right []sql-value, order-node s
             }
         }
 
-        order = compare(lv, rv)
+        order = value.compare(lv, rv)
         descending -> {
             negated ?i64 = 0 - order
             negated: {
@@ -183,7 +185,7 @@ memory-db.compare-sort-keys = (left []sql-value, right []sql-value, order-node s
     }
 }
 
-memory-db.make-sort-row = (row db-row, context exec-context, order-id i64) (self, out exec-sort-row) {
+memory-db.make-sort-row = (row db-row, context expr.exec-context, order-id i64) (self, out exec-sort-row) {
     out = exec-sort-row{
         row: row
         keys: []
@@ -203,7 +205,7 @@ memory-db.make-sort-row = (row db-row, context exec-context, order-id i64) (self
         expression = .program.node(item.a)
         {
             expression.kind == sql-literal-integer -> {
-                ordinal = sql-integer(work.evaluate(item.a))
+                ordinal = ops.sql-integer(work.evaluate(item.a))
                 ordinal: {
                     ok(number) -> {
                         number >= 1 && number <= row.values.len() -> {
@@ -237,7 +239,7 @@ memory-db.make-sort-row = (row db-row, context exec-context, order-id i64) (self
                         -> ''
                     }
 
-                    same-name(name, expression.text) -> alias-index = j
+                    schema.same-name(name, expression.text) -> alias-index = j
                 }
 
                 alias-index >= 0 -> {
@@ -253,7 +255,7 @@ memory-db.make-sort-row = (row db-row, context exec-context, order-id i64) (self
                 alias-index < 0 -> {
                     value = work.evaluate(item.a)
                     work.error-message != '' -> {
-                        .result = make-result(codes.lookup-code('ERROR'), work.error-message)
+                        .result = codes.make-result(codes.lookup-code('ERROR'), work.error-message)
                         .result.sql-offset = expression.offset
                         return
                     }
@@ -311,7 +313,7 @@ memory-db.contains-row-values = (rows []db-row, values []sql-value) (found bool)
             -> _
         }
 
-        sql-values-equal(values, row.values) -> {
+        ops.sql-values-equal(values, row.values) -> {
             found = true
             return
         }
@@ -333,9 +335,9 @@ memory-db.execute-values = (node sql-node) (self) {
         row-node = .program.node(row-id)
         expressions = .program.node(row-node.a)
         width = expressions.kids.len()
-        context = new-exec-context(.program, .catalog)
+        context = expr.new-exec-context(.program, .catalog)
         context.parameters = .parameters
-        row = empty-db-row()
+        row = schema.empty-db-row()
         j <- [0..expressions.kids.len()): {
             expression-id = expressions.kids[j]: {
                 ok -> it
@@ -345,7 +347,7 @@ memory-db.execute-values = (node sql-node) (self) {
 
             value = context.evaluate(expression-id)
             context.error-message != '' -> {
-                .result = make-result(codes.lookup-code('ERROR'), context.error-message)
+                .result = codes.make-result(codes.lookup-code('ERROR'), context.error-message)
                 return
             }
 
@@ -362,7 +364,7 @@ memory-db.execute-values = (node sql-node) (self) {
                     -> _
                 }
 
-                sql-values-equal(row.values, existing.values) -> duplicate = true
+                ops.sql-values-equal(row.values, existing.values) -> duplicate = true
             }
 
             ! duplicate -> .rows.push(row)
@@ -386,7 +388,7 @@ memory-db.execute-select = (id i64) (self) {
         return
     }
 
-    analyzer = new-sql-analyzer(.program, .catalog)
+    analyzer = analyzer.new-sql-analyzer(.program, .catalog)
     analyzer.reset-scope()
     analyzer.analyze-select(id)
     analyzer.has-error() -> {
@@ -409,7 +411,7 @@ memory-db.execute-select = (id i64) (self) {
     }
 
     has-source = from-node.kind == sql-from-table
-    table = empty-db-table()
+    table = schema.empty-db-table()
     alias = ''
     has-source -> {
         table-index = .catalog.find-table(from-node.text)
@@ -419,13 +421,13 @@ memory-db.execute-select = (id i64) (self) {
         }
 
         table = .catalog.table(table-index)
-        alias = base-name(table.name)
+        alias = schema.base-name(table.name)
         from-node.a >= 0 -> alias = .program.node(from-node.a).text
     }
 
-    base-context = new-exec-context(.program, .catalog)
+    base-context = expr.new-exec-context(.program, .catalog)
     base-context.parameters = .parameters
-    has-source -> base-context.add-source(table, alias, empty-db-row())
+    has-source -> base-context.add-source(table, alias, schema.empty-db-row())
     where-id = .program.child(id, 3)
     filtered []db-row = []
     {
@@ -448,7 +450,7 @@ memory-db.execute-select = (id i64) (self) {
             }
         }
 
-        -> filtered.push(empty-db-row())
+        -> filtered.push(schema.empty-db-row())
     }
 
     group-id = .program.child(id, 4)
@@ -482,7 +484,7 @@ memory-db.execute-select = (id i64) (self) {
             groups []exec-group = []
             {
                 group-id < 0 -> {
-                    representative = empty-db-row()
+                    representative = schema.empty-db-row()
                     filtered.len() > 0 -> {
                         representative = filtered[0]: {
                             ok -> it
@@ -532,7 +534,7 @@ memory-db.execute-select = (id i64) (self) {
                                 -> _
                             }
 
-                            sql-values-equal(keys, group.keys) -> group-index = j
+                            ops.sql-values-equal(keys, group.keys) -> group-index = j
                         }
 
                         group-index < 0 -> {
@@ -608,7 +610,7 @@ memory-db.execute-select = (id i64) (self) {
             return
         }
 
-        number = sql-integer(value)
+        number = ops.sql-integer(value)
         number: {
             ok(n) -> limit = n
 
@@ -625,7 +627,7 @@ memory-db.execute-select = (id i64) (self) {
             return
         }
 
-        number = sql-integer(value)
+        number = ops.sql-integer(value)
         number: {
             ok(n) -> {
                 n > 0 -> offset = n

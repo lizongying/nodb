@@ -6,7 +6,7 @@
 # nodb/src/error codes
 
 CTX = test-support.new()
-DB = open-memory()
+DB = api.open-memory()
 
 ; A fresh handle is open and starts with zero counters.
 CTX.check(DB.is-open(), 'open-memory returns an open handle')

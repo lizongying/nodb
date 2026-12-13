@@ -105,8 +105,8 @@ exec-context.column = (name str) (self, out sql-value) {
         }
 
         qualifier != '' -> {
-            same-name(qualifier, source.alias) == false -> {
-                same-name(qualifier, base-name(source.table-name)) == false -> continue
+            schema.same-name(qualifier, source.alias) == false -> {
+                schema.same-name(qualifier, schema.base-name(source.table-name)) == false -> continue
             }
         }
 
@@ -122,7 +122,7 @@ exec-context.column = (name str) (self, out sql-value) {
             }
 
             -> {
-                column-index = find-db-column(source.columns, local)
+                column-index = schema.find-db-column(source.columns, local)
                 column-index < 0 -> continue
                 out = source.row.values[column-index]: {
                     ok -> it
@@ -168,7 +168,7 @@ exec-context.eval-unary = (node sql-node) (self, out sql-value) {
         }
 
         node.text == '~' -> {
-            integer-value = sql-integer(value)
+            integer-value = ops.sql-integer(value)
             integer-value: {
                 ok(n) -> out = integer(~n)
 
@@ -176,7 +176,7 @@ exec-context.eval-unary = (node sql-node) (self, out sql-value) {
             }
         }
 
-        node.text == 'NOT' -> out = sql-not(value)
+        node.text == 'NOT' -> out = ops.sql-not(value)
 
         -> .fail('unsupported unary operator: ' - node.text)
     }
@@ -194,7 +194,7 @@ exec-context.eval-is = (node sql-node) (self, out sql-value) {
         left.is-null() || right.is-null() -> out = integer(0)
 
         -> {
-            equal = sql-compare-op(left, right, '=')
+            equal = ops.sql-compare-op(left, right, '=')
             equal: {
                 integer(n) -> out = integer(n)
 
@@ -203,7 +203,7 @@ exec-context.eval-is = (node sql-node) (self, out sql-value) {
         }
     }
 
-    node.flags & 1 == 1 -> out = sql-not(out)
+    node.flags & 1 == 1 -> out = ops.sql-not(out)
 }
 
 exec-context.eval-between = (node sql-node) (self, out sql-value) {
@@ -211,10 +211,10 @@ exec-context.eval-between = (node sql-node) (self, out sql-value) {
     low = .evaluate(node.b)
     high = .evaluate(node.c)
     .error-message != '' -> return
-    lower = sql-compare-op(value, low, '>=')
-    upper = sql-compare-op(value, high, '<=')
-    out = sql-and(lower, upper)
-    node.flags & 1 == 1 -> out = sql-not(out)
+    lower = ops.sql-compare-op(value, low, '>=')
+    upper = ops.sql-compare-op(value, high, '<=')
+    out = ops.sql-and(lower, upper)
+    node.flags & 1 == 1 -> out = ops.sql-not(out)
 }
 
 exec-context.eval-in = (node sql-node) (self, out sql-value) {
@@ -239,7 +239,7 @@ exec-context.eval-in = (node sql-node) (self, out sql-value) {
         item = .evaluate(item-id)
         .error-message != '' -> return
         item.is-null() -> has-null = true
-        equal = sql-compare-op(value, item, '=')
+        equal = ops.sql-compare-op(value, item, '=')
         equal: {
             integer(n) -> {
                 n == 1 -> found = true
@@ -257,7 +257,7 @@ exec-context.eval-in = (node sql-node) (self, out sql-value) {
         -> out = integer(0)
     }
 
-    node.flags & 1 == 1 -> out = sql-not(out)
+    node.flags & 1 == 1 -> out = ops.sql-not(out)
 }
 
 exec-context.eval-binary = (node sql-node) (self, out sql-value) {
@@ -285,17 +285,17 @@ exec-context.eval-binary = (node sql-node) (self, out sql-value) {
     right = .evaluate(node.b)
     .error-message != '' -> return
     {
-        node.text == '=' || node.text == '==' || node.text == '!=' || node.text == '<>' || node.text == '<' || node.text == '<=' || node.text == '>' || node.text == '>=' -> out = sql-compare-op(left, right, node.text)
+        node.text == '=' || node.text == '==' || node.text == '!=' || node.text == '<>' || node.text == '<' || node.text == '<=' || node.text == '>' || node.text == '>=' -> out = ops.sql-compare-op(left, right, node.text)
 
-        node.text == 'AND' -> out = sql-and(left, right)
+        node.text == 'AND' -> out = ops.sql-and(left, right)
 
-        node.text == 'OR' -> out = sql-or(left, right)
+        node.text == 'OR' -> out = ops.sql-or(left, right)
 
         node.text == '||' -> {
             {
                 left.is-null() || right.is-null() -> out = sql-null
 
-                -> out = text(sql-text(left) - sql-text(right))
+                -> out = text(ops.sql-text(left) - ops.sql-text(right))
             }
         }
 
@@ -305,8 +305,8 @@ exec-context.eval-binary = (node sql-node) (self, out sql-value) {
                 return
             }
 
-            left-real = sql-real(left)
-            right-real = sql-real(right)
+            left-real = ops.sql-real(left)
+            right-real = ops.sql-real(right)
             left-real: {
                 ok(lf) -> {
                     right-real: {
@@ -414,8 +414,8 @@ exec-context.eval-binary = (node sql-node) (self, out sql-value) {
         }
 
         node.text == '&' || node.text == '|' || node.text == '^' || node.text == '<<' || node.text == '>>' -> {
-            li ?i64 = sql-integer(left)
-            ri ?i64 = sql-integer(right)
+            li ?i64 = ops.sql-integer(left)
+            ri ?i64 = ops.sql-integer(right)
             li: {
                 ok(ln) -> {
                     ri: {
@@ -457,7 +457,7 @@ exec-context.eval-case = (node sql-node) (self, out sql-value) {
         .error-message != '' -> return
         matches = false
         {
-            node.a >= 0 -> matches = sql-compare-op(base, condition, '=') == integer(1)
+            node.a >= 0 -> matches = ops.sql-compare-op(base, condition, '=') == integer(1)
 
             -> {
                 condition.to-truth() == sql-true -> matches = true
@@ -479,7 +479,7 @@ exec-context.eval-cast = (node sql-node) (self, out sql-value) {
     type-name = node.text.to-upper()
     {
         type-name.contains('INT') -> {
-            integer-number = sql-integer(value)
+            integer-number = ops.sql-integer(value)
             integer-number: {
                 ok(n) -> out = integer(n)
 
@@ -488,7 +488,7 @@ exec-context.eval-cast = (node sql-node) (self, out sql-value) {
         }
 
         type-name.contains('REAL') || type-name.contains('FLOA') || type-name.contains('DOUB') -> {
-            real-number = sql-real(value)
+            real-number = ops.sql-real(value)
             real-number: {
                 ok(n) -> out = real(n)
 
@@ -496,7 +496,7 @@ exec-context.eval-cast = (node sql-node) (self, out sql-value) {
             }
         }
 
-        type-name.contains('TEXT') || type-name.contains('CHAR') || type-name.contains('CLOB') -> out = text(sql-text(value))
+        type-name.contains('TEXT') || type-name.contains('CHAR') || type-name.contains('CLOB') -> out = text(ops.sql-text(value))
 
         type-name.contains('BLOB') -> {
             value: {
@@ -504,7 +504,7 @@ exec-context.eval-cast = (node sql-node) (self, out sql-value) {
 
                 text(s) -> out = blob(s.to-bytes())
 
-                -> out = blob(sql-text(value).to-bytes())
+                -> out = blob(ops.sql-text(value).to-bytes())
             }
         }
 
@@ -522,11 +522,11 @@ exec-context.eval-like = (node sql-node) (self, out sql-value) {
     }
 
     {
-        like-match(sql-text(right), sql-text(left)) -> out = integer(1)
+        ops.like-match(ops.sql-text(right), ops.sql-text(left)) -> out = integer(1)
 
         -> out = integer(0)
     }
-    node.flags & 1 == 1 -> out = sql-not(out)
+    node.flags & 1 == 1 -> out = ops.sql-not(out)
 }
 
 exec-context.eval-scalar = (node sql-node) (self, out sql-value) {
@@ -555,7 +555,7 @@ exec-context.eval-scalar = (node sql-node) (self, out sql-value) {
                 return
             }
 
-            compare(left, right) == 0 -> {
+            value.compare(left, right) == 0 -> {
                 out = sql-null
                 return
             }
@@ -579,7 +579,7 @@ exec-context.eval-scalar = (node sql-node) (self, out sql-value) {
 
                 blob(b) -> out = integer(b.len())
 
-                -> out = integer(sql-text(value).len())
+                -> out = integer(ops.sql-text(value).len())
             }
         }
 
@@ -591,7 +591,7 @@ exec-context.eval-scalar = (node sql-node) (self, out sql-value) {
 
                 text(s) -> out = text(s.to-bytes().to-hex())
 
-                -> out = text(sql-text(value).to-bytes().to-hex())
+                -> out = text(ops.sql-text(value).to-bytes().to-hex())
             }
         }
 
@@ -599,7 +599,7 @@ exec-context.eval-scalar = (node sql-node) (self, out sql-value) {
             value = .evaluate(node.argument( 0))
             .error-message != '' -> return
             value.is-null() -> return
-            text-value = sql-text(value)
+            text-value = ops.sql-text(value)
             name == 'LOWER' -> out = text(text-value.to-lower())
             name == 'UPPER' -> out = text(text-value.to-upper())
         }
@@ -648,7 +648,7 @@ exec-context.eval-scalar = (node sql-node) (self, out sql-value) {
                         continue
                     }
 
-                    order = compare(out, value)
+                    order = value.compare(out, value)
                     {
                         name == 'MIN' && order > 0 -> out = value
 
@@ -741,7 +741,7 @@ exec-context.eval-aggregate = (node sql-node) (self, out sql-value) {
                 }
 
                 value.is-null() -> continue
-                number = sql-real(value)
+                number = ops.sql-real(value)
                 number: {
                     ok(n) -> {
                         next-count ?i64 = count + 1
@@ -812,7 +812,7 @@ exec-context.eval-aggregate = (node sql-node) (self, out sql-value) {
                     continue
                 }
 
-                order = compare(out, value)
+                order = value.compare(out, value)
                 {
                     name == 'MIN' && order > 0 -> out = value
 
@@ -830,7 +830,7 @@ exec-context.eval-aggregate = (node sql-node) (self, out sql-value) {
                 separator-value = .evaluate(node.argument(1))
                 .error-message != '' -> return
                 separator-value.is-null() -> return
-                separator = sql-text(separator-value)
+                separator = ops.sql-text(separator-value)
             }
 
             result = ''
@@ -854,7 +854,7 @@ exec-context.eval-aggregate = (node sql-node) (self, out sql-value) {
 
                 value.is-null() -> continue
                 first == false -> result = result - separator
-                result = result - sql-text(value)
+                result = result - ops.sql-text(value)
                 first = false
             }
 
@@ -894,9 +894,9 @@ exec-context.evaluate = (id i64) (self, out sql-value) {
         return
     }
 
-    .depth = add-depth(.depth, 1)
+    .depth = ops.add-depth(.depth, 1)
     out = .evaluate-node(id)
-    .depth = add-depth(.depth, -1)
+    .depth = ops.add-depth(.depth, -1)
 }
 
 exec-context.evaluate-node = (id i64) (self, out sql-value) {

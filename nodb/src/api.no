@@ -17,9 +17,8 @@
 
 # nodb/src/db
 # nodb/src/exec
-# nodb/src/parser
-# nodb/src/schema
 # nodb/src/value
+# nodb/src/parser
 # nodb/src/error codes
 
 db-handle {
@@ -33,7 +32,7 @@ db-handle {
 ; connection is in-memory. `writable` is recorded for the same reason.
 open-db = (path str, writable bool) (out db-handle) {
     out = db-handle{
-        db: new-memory-db()
+        db: db.new-memory-db()
         path: path
         writable: writable
         opened: true

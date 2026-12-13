@@ -1,6 +1,6 @@
+# nodb/src/parser
 # nodb/src/test-support test-support
 # nodb/src/ast
-# nodb/src/parser
 
 CTX = test-support.new()
 

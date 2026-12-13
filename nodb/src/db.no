@@ -25,10 +25,10 @@ memory-db {
 
 new-memory-db = () (out memory-db) {
     out = memory-db{
-        catalog: new-db-catalog()
-        program: new-sql-program()
+        catalog: schema.new-db-catalog()
+        program: ast.new-sql-program()
         parameters: []
-        result: ok-result()
+        result: codes.ok-result()
         names: []
         rows: []
         changes: 0

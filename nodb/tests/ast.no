@@ -2,12 +2,12 @@
 # nodb/src/ast
 
 CTX = test-support.new()
-program = new-sql-program()
+program = ast.new-sql-program()
 projection-list = program.nodes.len()
 program.make-list([11, 12, 13])
 clauses = [-1, projection-list, 4, 5, -1, 6, -1, -1, -1, -1]
 root = program.nodes.len()
-program.push-node(sql-node{
+program.push-node(ast.sql-node{
     kind: sql-select
     text: 'SELECT'
     a: 0

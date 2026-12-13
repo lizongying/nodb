@@ -100,7 +100,8 @@ btree-read-u16 = (data []byte, offset i64) (out i64) {
     }
 }
 
-btree-write-u16 = (data []byte, offset i64, value i64) {
+btree-write-u16 = (data []byte, offset i64, value i64) (out []byte) {
+    out = data
     value < 0 || value > 65535 -> return
     high = value / 256: {
         ok -> it
@@ -108,12 +109,12 @@ btree-write-u16 = (data []byte, offset i64, value i64) {
         -> 0
     }
     low = value & 255
-    data[offset]: {
+    out[offset]: {
         ok -> it = high
 
         -> _
     }
-    data[offset + 1]: {
+    out[offset + 1]: {
         ok -> it = low
 
         -> _
@@ -140,7 +141,8 @@ btree-read-u32 = (data []byte, offset i64) (out i64) {
     out = value
 }
 
-btree-write-u32 = (data []byte, offset i64, value i64) {
+btree-write-u32 = (data []byte, offset i64, value i64) (out []byte) {
+    out = data
     value < 0 -> return
     i <- [0..4): {
         #{overflow=wrap}
@@ -151,7 +153,7 @@ btree-write-u32 = (data []byte, offset i64, value i64) {
         }
         #{overflow=wrap}
         stored = value >> shift
-        data[offset + i]: {
+        out[offset + i]: {
             ok -> it = stored & 255
 
             -> _
@@ -186,7 +188,7 @@ btree-make-interior-cell = (child i64, rowid i64) (out btree-cell) {
         data: []
     }
     page []byte = with-len(4)
-    btree-write-u32(page, 0, child)
+    page = btree-write-u32(page, 0, child)
     i <- [0..4): {
         stored = page[i]: {
             ok -> it
@@ -263,7 +265,7 @@ db-pager.encode-table-cell = (row db-row) (self, out btree-cell-result) {
                 chunk > remaining -> chunk = remaining
                 next-number = 0
                 chunk < remaining -> next-number = self.allocate-page()
-                btree-write-u32(page, 0, next-number)
+                page = btree-write-u32(page, 0, next-number)
                 i <- [0..chunk): {
                     overflow-byte = record-payload[cursor + i]: {
                         ok -> it
@@ -297,7 +299,7 @@ db-pager.encode-table-cell = (row db-row) (self, out btree-cell-result) {
             }
             first-overflow > 0 -> {
                 pointer []byte = with-len(4)
-                btree-write-u32(pointer, 0, first-overflow)
+                pointer = btree-write-u32(pointer, 0, first-overflow)
                 i <- [0..4): {
                     pointer-byte = pointer[i]: {
                         ok -> it
@@ -348,7 +350,7 @@ db-pager.write-btree-node = (node btree-node, header-offset i64) (self) {
 
             -> 0
         }
-        btree-write-u16(page, pointer-offset, content)
+        page = btree-write-u16(page, pointer-offset, content)
         j <- [0..cell.data.len()): {
             stored = cell.data[j]: {
                 ok -> it
@@ -369,9 +371,9 @@ db-pager.write-btree-node = (node btree-node, header-offset i64) (self) {
 
         -> _
     }
-    btree-write-u16(page, header-offset + 1, 0)
-    btree-write-u16(page, header-offset + 3, count)
-    btree-write-u16(page, header-offset + 5, content)
+    page = btree-write-u16(page, header-offset + 1, 0)
+    page = btree-write-u16(page, header-offset + 3, count)
+    page = btree-write-u16(page, header-offset + 5, content)
     page[header-offset + 7]: {
         ok -> it = 0
 
@@ -391,7 +393,7 @@ db-pager.write-btree-node = (node btree-node, header-offset i64) (self) {
             self.fail('CORRUPT', 'interior B-tree node has an invalid rightmost child')
             return
         }
-        btree-write-u32(page, header-offset + 8, rightmost)
+        page = btree-write-u32(page, header-offset + 8, rightmost)
     }
     self.write-page(node.number, page)
 }
@@ -401,7 +403,7 @@ sort-table-rows = (rows []db-row) (out []db-row) {
         row = rows[i]: {
             ok -> it
 
-            -> empty-db-row()
+            -> schema.empty-db-row()
         }
         out.push(row)
     }
@@ -409,7 +411,7 @@ sort-table-rows = (rows []db-row) (out []db-row) {
         current = out[i]: {
             ok -> it
 
-            -> empty-db-row()
+            -> schema.empty-db-row()
         }
         j = i - 1: {
             ok -> it
@@ -420,7 +422,7 @@ sort-table-rows = (rows []db-row) (out []db-row) {
             previous = out[j]: {
                 ok -> it
 
-                -> empty-db-row()
+                -> schema.empty-db-row()
             }
             previous.rowid <= current.rowid -> break
             out[j + 1]: {
@@ -580,13 +582,13 @@ db-pager.write-table = (rows []db-row, first-page i64, header-offset i64) (self,
         row = sorted[i]: {
             ok -> it
 
-            -> empty-db-row()
+            -> schema.empty-db-row()
         }
         i > 0 -> {
             previous = sorted[i - 1]: {
                 ok -> it
 
-                -> empty-db-row()
+                -> schema.empty-db-row()
             }
             previous.rowid == row.rowid -> {
                 out = invalid-row
@@ -650,7 +652,7 @@ db-pager.write-table = (rows []db-row, first-page i64, header-offset i64) (self,
 }
 
 db-pager.read-overflow-payload = (local []byte, payload-size i64, first-page i64) (self, out btree-payload-result) {
-    accumulated []byte = copy-page-bytes(local)
+    accumulated []byte = cache.copy-page-bytes(local)
     remainder-option = payload-size - local.len()
     remaining i64 = remainder-option: {
         ok -> it
@@ -807,7 +809,7 @@ db-pager.read-table-into = (number i64, header-offset i64) (self, out btree-read
                                                         out = corrupt
                                                         return
                                                     }
-                                                    row = empty-db-row()
+                                                    row = schema.empty-db-row()
                                                     row.rowid = cell-rowid
                                                     j <- [0..cell-values.len()): {
                                                         stored = cell-values[j]: {
@@ -873,7 +875,7 @@ db-pager.read-table-into = (number i64, header-offset i64) (self, out btree-read
                                         row = child-rows[j]: {
                                             ok -> it
 
-                                            -> empty-db-row()
+                                            -> schema.empty-db-row()
                                         }
                                         rows.push(row)
                                     }
@@ -900,7 +902,7 @@ db-pager.read-table-into = (number i64, header-offset i64) (self, out btree-read
                             row = child-rows[j]: {
                                 ok -> it
 
-                                -> empty-db-row()
+                                -> schema.empty-db-row()
                             }
                             rows.push(row)
                         }

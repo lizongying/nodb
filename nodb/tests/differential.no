@@ -1,13 +1,13 @@
 # nodb/src/ast
 # nodb/src/db
+# nodb/src/parser
 # nodb/src/error codes
 # nodb/src/exec
-# nodb/src/parser
 # nodb/src/test-support test-support
 # nodb/src/value
 
 CTX = test-support.new()
-DB = new-memory-db()
+DB = db.new-memory-db()
 
 value-text = (value sql-value) (out str) {
     value: {
@@ -79,7 +79,7 @@ CTX.check(program.statement-count() > 0, 'differential SQL fixture contains stat
 actual = ''
 i <- [0..program.statement-count()): {
     statement-id = program.statement(i)
-    single = new-sql-program()
+    single = ast.new-sql-program()
     j <- [0..program.nodes.len()): {
         single.nodes.push(program.node(j))
     }

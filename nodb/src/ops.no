@@ -19,9 +19,9 @@ sql-text = (v sql-value) (out str) {
         sql-null -> {
         }
 
-        integer(n) -> out = integer-to-text(n)
+        integer(n) -> out = value.integer-to-text(n)
 
-        real(n) -> out = real-to-text(n)
+        real(n) -> out = value.real-to-text(n)
 
         text(s) -> out = s
 
@@ -79,7 +79,7 @@ sql-compare-op = (left sql-value, right sql-value, operator-text str) (out sql-v
     out = sql-null
     left.is-null() -> return
     right.is-null() -> return
-    order = compare(left, right)
+    order = value.compare(left, right)
     {
         operator-text == '=' || operator-text == '==' -> {
             order == 0 -> out = integer(1)
@@ -210,7 +210,7 @@ sql-values-equal = (left []sql-value, right []sql-value) (same bool) {
             -> sql-null
         }
 
-        compare(lv, rv) != 0 -> {
+        value.compare(lv, rv) != 0 -> {
             same = false
             return
         }

@@ -3,7 +3,7 @@
 # The engine is a Nolang package; the compiler is an external tool. CI and
 # local builds both pin the same compiler release so the gate is reproducible.
 
-NO_VERSION := v0.4.49
+NO_VERSION := v0.4.60
 NO_RELEASE := https://github.com/lizongying/nolang/releases/download/$(NO_VERSION)
 NO_BIN     := $(abspath bin/no)
 SQLITE     := /usr/bin/sqlite3
@@ -18,17 +18,25 @@ SKILLS_REMOTE   := .agents/skills
 RULES_DIR       := .agents/rules
 RULES_REMOTE    := .agents/rules
 
-.PHONY: all test-nosql test vet fixture-check bootstrap-no sync-agents help
+.PHONY: all test-nosql test vet fixture-check bootstrap-no check-no-version sync-agents help
 
 all: test-nosql
 
+# Fail fast instead of running the gate with a stale bin/no on PATH.
+check-no-version:
+	@version="$$($(NO) version 2>/dev/null)"; \
+	case "$$version" in \
+		*$(NO_VERSION)*) ;; \
+		*) echo "expected no $(NO_VERSION), got: $$version (run 'make bootstrap-no')" >&2; exit 1 ;; \
+	esac
+
 # Full package gate: build --check, vet, all strict tests, canonical fixtures.
-test-nosql:
+test-nosql: check-no-version
 	$(MAKE) -C nodb test-nosql NO=$(NO) SQLITE=$(abspath $(SQLITE))
 
 test: test-nosql
 
-vet:
+vet: check-no-version
 	cd nodb && $(NO) vet .
 
 fixture-check:

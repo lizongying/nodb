@@ -1,13 +1,13 @@
 # nodb/src/ast
 # nodb/src/db
+# nodb/src/parser
 # nodb/src/error codes
 # nodb/src/exec
-# nodb/src/parser
 # nodb/src/test-support test-support
 # nodb/src/value
 
 CTX = test-support.new()
-DB = new-memory-db()
+DB = db.new-memory-db()
 
 run = (source str) (out db-execution) {
     program = parser.parse-sql(source)
@@ -20,7 +20,7 @@ run-with = (source str, parameters []sql-value) (out db-execution) {
 }
 
 check-value = (actual sql-value, expected sql-value, message str) {
-    CTX.check(compare(actual, expected) == 0 && actual.kind-name() == expected.kind-name(), message)
+    CTX.check(value.compare(actual, expected) == 0 && actual.kind-name() == expected.kind-name(), message)
 }
 
 created = run('CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT NOT NULL, tag TEXT UNIQUE, payload BLOB)')

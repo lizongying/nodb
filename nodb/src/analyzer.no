@@ -161,7 +161,7 @@ sql-analyzer.bind-from = (id i64) (self) {
             }
 
             table = .catalog.table(table-index)
-            alias = base-name(table.name)
+            alias = schema.base-name(table.name)
             node.a >= 0 -> alias = .program.node(node.a).text
             .scope.sources.push(bound-source{
                 table-name: table.name
@@ -277,8 +277,8 @@ sql-analyzer.expand-star = (star sql-node) {
         }
 
         qualifier != '' -> {
-            same-name(qualifier, source.alias) == false -> {
-                same-name(qualifier, base-name(source.table-name)) == false -> continue
+            schema.same-name(qualifier, source.alias) == false -> {
+                schema.same-name(qualifier, schema.base-name(source.table-name)) == false -> continue
             }
         }
 
@@ -332,7 +332,7 @@ sql-analyzer.output-alias-index = (name str) (index i64) {
             -> ''
         }
 
-        same-name(output-name, name) -> {
+        schema.same-name(output-name, name) -> {
             index = i
             break
         }
@@ -528,8 +528,8 @@ sql-analyzer.resolve-column = (name str) (source-out i64, column-out i64, matche
         }
 
         qualifier != '' -> {
-            same-name(qualifier, source.alias) == false -> {
-                same-name(qualifier, base-name(source.table-name)) == false -> continue
+            schema.same-name(qualifier, source.alias) == false -> {
+                schema.same-name(qualifier, schema.base-name(source.table-name)) == false -> continue
             }
         }
 
@@ -613,7 +613,7 @@ sql-analyzer.analyze-update = (node sql-node) (self) {
     table = .catalog.table(table-index)
     .scope.sources.push(bound-source{
         table-name: table.name
-        alias: base-name(table.name)
+        alias: schema.base-name(table.name)
         table-index: table-index
         columns: table.columns
     })
@@ -644,7 +644,7 @@ sql-analyzer.analyze-delete = (node sql-node) (self) {
     table = .catalog.table(table-index)
     .scope.sources.push(bound-source{
         table-name: table.name
-        alias: base-name(table.name)
+        alias: schema.base-name(table.name)
         table-index: table-index
         columns: table.columns
     })
@@ -676,7 +676,7 @@ sql-analyzer.analyze-create-table = (node sql-node) (self) {
                 -> ''
             }
 
-            same-name(existing, definition.text) -> .fail('duplicate column name: ' - definition.text, definition-id)
+            schema.same-name(existing, definition.text) -> .fail('duplicate column name: ' - definition.text, definition-id)
         }
 
         names.push(definition.text)

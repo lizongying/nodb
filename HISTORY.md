@@ -2,6 +2,13 @@
 
 All notable changes to the nodb project are recorded here.
 
+## v0.1.7
+
+- build(toolchain): bump pinned compiler to v0.4.60 (Makefile, CI, package metadata, docs)
+- refactor(src): qualify cross-module calls and export the helpers v0.4.60 requires
+- fix(btree): work around v0.4.60 codegen issues in overflow-write and payload checks
+- build(gate): disable the AST disk cache for the whole gate so local runs are deterministic
+
 ## v0.1.6
 
 - fix(ci): enable `no pack` in the release workflow so `nodb-ast.zip` is published

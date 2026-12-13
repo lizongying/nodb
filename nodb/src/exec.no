@@ -1,29 +1,32 @@
 ; Catalog-backed in-memory statement execution. This is the semantic baseline:
 ; statements are analyzed and executed in order so DDL is visible to later DML.
 
+# nodb/src/value
+# nodb/src/ops
+# nodb/src/parser
+# nodb/src/schema
 # nodb/src/db
 # nodb/src/expr
 # nodb/src/analyzer
-# nodb/src/parser
 # nodb/src/select
 # nodb/src/error codes
 
 memory-db.fail = (message str, offset i64) (self) {
     .result.is-ok() == false -> return
-    .result = make-result(codes.lookup-code('ERROR'), message)
+    .result = codes.make-result(codes.lookup-code('ERROR'), message)
     .result.sql-offset = offset
 }
 
 memory-db.constraint-fail = (message str, code-name str, offset i64) (self) {
     .result.is-ok() == false -> return
-    .result = make-result(codes.lookup-code(code-name), message)
+    .result = codes.make-result(codes.lookup-code(code-name), message)
     .result.sql-offset = offset
 }
 
 memory-db.execute = (program sql-program, parameters []sql-value) (self, out db-execution) {
     .program = program
     .parameters = parameters
-    .result = ok-result()
+    .result = codes.ok-result()
     .names = []
     .rows = []
     .changes = 0
@@ -49,7 +52,7 @@ memory-db.execute = (program sql-program, parameters []sql-value) (self, out db-
 
 memory-db.execute-statement = (id i64) (self) {
     node = .program.node(id)
-    analyzer = new-sql-analyzer(.program, .catalog)
+    analyzer = analyzer.new-sql-analyzer(.program, .catalog)
     analyzer.reset-scope()
     analyzer.analyze-statement(id)
     analyzer.has-error() -> {
@@ -90,9 +93,9 @@ memory-db.execute-create-table = (node sql-node) (self) {
         return
     }
 
-    table = empty-db-table()
+    table = schema.empty-db-table()
     table.name = node.text
-    context = new-exec-context(.program, .catalog)
+    context = expr.new-exec-context(.program, .catalog)
     context.parameters = .parameters
     i <- [0..definitions.kids.len()): {
         definition-id = definitions.kids[i]: {
@@ -104,13 +107,13 @@ memory-db.execute-create-table = (node sql-node) (self) {
         definition-id < 0 -> continue
         definition = .program.node(definition-id)
         definition.kind != sql-column-def -> continue
-        column = empty-db-column()
+        column = schema.empty-db-column()
         column.name = definition.text
         column.flags = definition.flags
         column.default-node = definition.a
         declared = .program.node(definition.b)
         column.declared = declared.text
-        column.affinity = affinity-of-declared(column.declared)
+        column.affinity = value.affinity-of-declared(column.declared)
         definition.a >= 0 -> {
             value = context.evaluate(definition.a)
             context.error-message != '' -> {
@@ -118,7 +121,7 @@ memory-db.execute-create-table = (node sql-node) (self) {
                 return
             }
 
-            column.default-value = apply-affinity(value, column.affinity)
+            column.default-value = value.apply-affinity(value, column.affinity)
             column.has-default = true
         }
 
@@ -223,7 +226,7 @@ memory-db.validate-row = (table db-table, row db-row, skip-index i64) (self, val
                     -> sql-null
                 }
 
-                compare(value, other) == 0 -> {
+                value.compare(value, other) == 0 -> {
                     .constraint-fail('UNIQUE constraint failed: ' - table.name - '.' - column.name, 'CONSTRAINT_UNIQUE', column.default-node)
                     valid = false
                     return
@@ -274,16 +277,16 @@ memory-db.insert-row = (table-index i64, node sql-node, supplied []sql-value, de
         return
     }
 
-    row = empty-db-row()
+    row = schema.empty-db-row()
     i <- [0..table.columns.len()): {
         column = table.column(i)
         column.has-default -> row.values.push(column.default-value)
         column.has-default == false -> row.values.push(sql-null)
     }
 
-    context = new-exec-context(.program, .catalog)
+    context = expr.new-exec-context(.program, .catalog)
     context.parameters = .parameters
-    context.add-source(table, base-name(table.name), row)
+    context.add-source(table, schema.base-name(table.name), row)
     ! defaults -> {
         i <- [0..targets.len()): {
             target = targets[i]: {
@@ -300,7 +303,7 @@ memory-db.insert-row = (table-index i64, node sql-node, supplied []sql-value, de
             }
 
             column = table.column(target)
-            value = apply-affinity(value, column.affinity)
+            value = value.apply-affinity(value, column.affinity)
             row.values[target]: {
                 ok -> it = value
 
@@ -329,7 +332,7 @@ memory-db.insert-row = (table-index i64, node sql-node, supplied []sql-value, de
                 }
 
                 -> {
-                    number = sql-integer(value)
+                    number = ops.sql-integer(value)
                     number: {
                         ok(n) -> {
                             row.rowid = n
@@ -400,7 +403,7 @@ memory-db.execute-insert = (node sql-node) (self) {
 
     ; A multi-row INSERT is one statement. Keep a value-owned snapshot so a
     ; later row cannot leave catalog, rowid, counter, or RETURNING mutations.
-    insert-table = clone-db-table(.catalog.table(table-index))
+    insert-table = schema.clone-db-table(.catalog.table(table-index))
     insert-rows = .rows
     insert-names = .names
     insert-changes = .changes
@@ -420,10 +423,10 @@ memory-db.execute-insert = (node sql-node) (self) {
                 row-id < 0 -> continue
                 row-node = .program.node(row-id)
                 expressions = .program.node(row-node.a)
-                context = new-exec-context(.program, .catalog)
+                context = expr.new-exec-context(.program, .catalog)
                 context.parameters = .parameters
                 table = .catalog.table(table-index)
-                context.add-source(table, base-name(table.name), empty-db-row())
+                context.add-source(table, schema.base-name(table.name), schema.empty-db-row())
                 supplied []sql-value = []
                 j <- [0..expressions.kids.len()): {
                     expression-id = expressions.kids[j]: {
@@ -496,7 +499,7 @@ memory-db.execute-update = (node sql-node) (self) {
     update-changes = .changes
     update-total-changes = .total-changes
     update-last-insert-rowid = .last-insert-rowid
-    table = clone-db-table(.catalog.table(table-index))
+    table = schema.clone-db-table(.catalog.table(table-index))
     assignments = .program.node(node.a)
     where-id = node.b
     returning-id = node.kids[0]: {
@@ -508,9 +511,9 @@ memory-db.execute-update = (node sql-node) (self) {
     changed = 0
     i <- [0..table.rows.len()): {
         row = table.row(i)
-        context = new-exec-context(.program, .catalog)
+        context = expr.new-exec-context(.program, .catalog)
         context.parameters = .parameters
-        context.add-source(table, base-name(table.name), row)
+        context.add-source(table, schema.base-name(table.name), row)
         where-id >= 0 -> {
             value = context.evaluate(where-id)
             context.error-message != '' -> {
@@ -541,7 +544,7 @@ memory-db.execute-update = (node sql-node) (self) {
             }
 
             column = table.column(column-index)
-            value = apply-affinity(value, column.affinity)
+            value = value.apply-affinity(value, column.affinity)
             updated.values[column-index]: {
                 ok -> it = value
 
@@ -567,7 +570,7 @@ memory-db.execute-update = (node sql-node) (self) {
             }
 
             value.is-null() == false -> {
-                number = sql-integer(value)
+                number = ops.sql-integer(value)
                 number: {
                     ok(n) -> updated.rowid = n
 
@@ -588,7 +591,7 @@ memory-db.execute-update = (node sql-node) (self) {
         }
 
         table.replace-row(i, updated)
-        changed = add-wrap(changed, 1)
+        changed = parser.add-wrap(changed, 1)
         .append-returning(table, returning-id, updated)
         .result.is-error() -> {
             .restore-output-state(update-rows, update-names, update-changes, update-total-changes, update-last-insert-rowid)
@@ -632,9 +635,9 @@ memory-db.execute-delete = (node sql-node) (self) {
     changed = 0
     i <- [0..table.rows.len()): {
         row = table.row(i)
-        context = new-exec-context(.program, .catalog)
+        context = expr.new-exec-context(.program, .catalog)
         context.parameters = .parameters
-        context.add-source(table, base-name(table.name), row)
+        context.add-source(table, schema.base-name(table.name), row)
         remove = true
         where-id >= 0 -> {
             value = context.evaluate(where-id)
@@ -649,7 +652,7 @@ memory-db.execute-delete = (node sql-node) (self) {
         }
 
         remove -> {
-            changed = add-wrap(changed, 1)
+            changed = parser.add-wrap(changed, 1)
             .append-returning(table, returning-id, row)
             .result.is-error() -> {
                 .restore-output-state(delete-rows, delete-names, delete-changes, delete-total-changes, delete-last-insert-rowid)

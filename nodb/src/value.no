@@ -54,6 +54,14 @@ blob-value = (v []byte) (out sql-value) {
     out = blob(v)
 }
 
+blob-bytes = (v sql-value) (out []byte) {
+    v: {
+        blob(bytes) -> out = bytes
+
+        -> _
+    }
+}
+
 sql-value.is-null = () (yes bool) {
     current = .
     current: {

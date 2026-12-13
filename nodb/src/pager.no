@@ -71,8 +71,8 @@ open-pager = (path str, writable bool) (out db-pager) {
         reserved: 0
         page-count: 0
         truncate-pages: -1
-        cache: new-page-cache(32)
-        result: ok-result()
+        cache: cache.new-page-cache(32)
+        result: codes.ok-result()
     }
     flags = raw.RAW-READ
     writable -> flags = flags | raw.RAW-WRITE | raw.RAW-CREATE
@@ -81,7 +81,7 @@ open-pager = (path str, writable bool) (out db-pager) {
         ok(descriptor) -> out.fd = descriptor
 
         -> {
-            out.result = make-result(codes.lookup-code('CANTOPEN'), 'cannot open database file: ' - path)
+            out.result = codes.make-result(codes.lookup-code('CANTOPEN'), 'cannot open database file: ' - path)
             return
         }
     }
@@ -90,7 +90,7 @@ open-pager = (path str, writable bool) (out db-pager) {
     size-option: {
         ok(size) -> {
             size < 0 -> {
-                out.result = make-result(codes.lookup-code('IOERR'), 'invalid database file size')
+                out.result = codes.make-result(codes.lookup-code('IOERR'), 'invalid database file size')
                 out.close()
                 return
             }
@@ -102,7 +102,7 @@ open-pager = (path str, writable bool) (out db-pager) {
         }
 
         -> {
-            out.result = make-result(codes.lookup-code('IOERR'), 'cannot stat database file')
+            out.result = codes.make-result(codes.lookup-code('IOERR'), 'cannot stat database file')
             out.close()
             return
         }
@@ -111,7 +111,7 @@ open-pager = (path str, writable bool) (out db-pager) {
 
 db-pager.fail = (code-name str, message str) (self) {
     self.result.is-ok() == false -> return
-    self.result = make-result(codes.lookup-code(code-name), message)
+    self.result = codes.make-result(codes.lookup-code(code-name), message)
 }
 
 db-pager.flush-page = (page db-page) (self) {
@@ -165,8 +165,8 @@ db-pager.store-page = (number i64, data []byte, dirty bool) (self) {
         self.cache.pages.len() >= self.cache.capacity -> self.evict-one()
         self.result.is-error() -> return
     }
-    page = empty-db-page(number)
-    page.data = copy-page-bytes(data)
+    page = cache.empty-db-page(number)
+    page.data = cache.copy-page-bytes(data)
     page.dirty = dirty
     self.cache.put(page)
 }
@@ -183,10 +183,10 @@ db-pager.read-page = (number i64) (self, out pager-page-result) {
     index = self.cache.find(number)
     index >= 0 -> {
         page = self.cache.page(index)
-        out = valid(copy-page-bytes(page.data))
+        out = valid(cache.copy-page-bytes(page.data))
         return
     }
-    page = empty-db-page(number)
+    page = cache.empty-db-page(number)
     page.data = with-len(self.page-size)
     #{overflow=wrap}
     offset = (number - 1) * self.page-size: {
@@ -217,7 +217,7 @@ db-pager.read-page = (number i64) (self, out pager-page-result) {
         out = io-error
         return
     }
-    out = valid(copy-page-bytes(page.data))
+    out = valid(cache.copy-page-bytes(page.data))
 }
 
 db-pager.ensure-page-number = (number i64) (self) {
