@@ -306,7 +306,7 @@ db-pager.commit = () (self) {
         }
         truncated = raw.raw-ftruncate(self.fd, length)
         truncated: {
-            ok -> {
+            nil -> {
                 self.page-count = self.truncate-pages
                 self.truncate-pages = -1
             }
@@ -317,7 +317,7 @@ db-pager.commit = () (self) {
     self.result.is-error() -> return
     synced = raw.raw-fsync(self.fd)
     synced: {
-        ok -> {
+        nil -> {
         }
 
         -> self.fail('IOERR', 'database fsync failed')
@@ -330,7 +330,7 @@ db-pager.close = () (self) {
     closed = raw.raw-close(self.fd)
     self.result.is-ok() -> {
         closed: {
-            ok -> {
+            nil -> {
             }
 
             -> self.fail('IOERR', 'database close failed')

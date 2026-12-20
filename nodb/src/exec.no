@@ -173,7 +173,7 @@ memory-db.execute-create-table = (node sql-node) (self) {
         }
     }
 
-    table.flags = .program.child(id, 0)
+    table.flags = node.flags
     .catalog.tables.push(table)
 }
 

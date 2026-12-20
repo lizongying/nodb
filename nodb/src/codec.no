@@ -314,7 +314,7 @@ serial-of-value = (v sql-value) (out ?i64) {
     v: {
         sql-null -> out = ok(0)
 
-        integer(number) -> out = ok(integer-serial(number))
+        integer(int-value) -> out = ok(integer-serial(int-value))
 
         real -> out = ok(7)
 
